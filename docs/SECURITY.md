@@ -127,6 +127,37 @@ five minutes. It never shortens a longer setting.
   the file afterwards is outside Moon.
 - **A backup is a snapshot.** Restoring an old backup replaces newer entries, after a clear warning.
 
+## Reminders
+
+Two optional local reminders, both **off until the user turns them on** (Settings → Reminders): a daily "log your
+day" nudge at a chosen time, and a "period may start soon" heads-up at 09:00, one to three days before the estimate.
+Nothing leaves the phone; there is no server, push service or account.
+
+- **What a notification says.** Only "Time to log your day." or "Your period may start soon." Every notification and
+  its channel are `VISIBILITY_SECRET`, so nothing shows on the lock screen, and there is no badge. Tapping one opens
+  Moon, which still asks for the PIN.
+- **The stored record is encrypted.** An alarm can fire while Moon is locked and the database is closed, so the
+  alarm path cannot read it. It reads a small record instead: the choices plus cycle-derived dates (last logged day,
+  estimated start). Because those dates reveal cycle data, the record is sealed with AES-256-GCM under the same
+  Keystore wrap key (no user authentication, so it works while locked), with a fresh IV per write, the file name bound
+  as authenticated data, and a layout check on read; a missing, foreign or damaged record reads as "nothing set".
+  It is deleted by erase-and-reset like every other store. This is weaker than the database: the key is usable
+  without the PIN, so someone who can run code as Moon on an unlocked-boot phone could read the dates. That is
+  inside the out-of-scope "compromised device" case.
+- **Permission.** `POST_NOTIFICATIONS` is requested only when the user turns a reminder on, after a plain
+  explanation. If it is refused or blocked, the reminder stays off and Moon points to Android's notification
+  settings. `RECEIVE_BOOT_COMPLETED` is declared only to re-arm alarms after a reboot, app update or clock/time-zone
+  change; the receiver is not exported.
+- **Inexact alarms only.** Moon never asks for exact-alarm permission (`SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`).
+  Alarms use `setAndAllowWhileIdle`, so they can arrive minutes late, and a phone's battery-saving rules can delay
+  or skip them. `verifyReminderConfinement` fails the build if any exact-alarm call or permission appears, or if
+  `AlarmManager` is used outside the one scheduling file.
+- **Logging.** The reminder code is covered by `verifyNoSensitiveLogging`; it logs nothing.
+- **Estimate.** Described as an estimate on Home and in the card. It needs three logged period starts (two complete
+  cycles), ignores cycle gaps outside 15–90 days, and makes no fertility or ovulation claim. It is not medical advice.
+- **Not defended:** a reminder tells anyone who sees the notification (when the phone is unlocked or notification
+  previews are changed in system settings) that the app exists; the generic wording keeps it to that.
+
 ## Updates
 
 The update check is the only network use. It exists in `:core:updater` and nowhere else (`verifyNetworkConfinement`).
@@ -184,6 +215,16 @@ evidence of hardware-backed protection.
   encrypted database; the system file picker is replaced by a fake registry because it is another app. **Not verified:**
   a real picker with Drive or USB providers, TalkBack, key-stretching time on a physical phone.
 - Updater: release parsing, version rules, checksum parsing, package verification, the HTTP client (host allow-list, redirects, size caps, cancellation) and the download/verify manager are covered by JVM tests with scripted connections (no sockets) and deliberate-breakage checks. `UpdateAndroidTest` reads versions and signing certificates from a real APK on the emulator and drives a real `PackageInstaller` session up to the system confirmation (then cancels). `verifyNetworkConfinement` was checked by injecting violations. The client was also run against live GitHub for the release API, a redirected asset download and a refused wrong size.
+
+- Reminders: the prediction rules (16 JVM tests), the planner (35 JVM tests including New York and Tokyo zones and DST
+  changes), the record codec (12) and `ReminderService` (26 unit tests with fakes) have deliberate-breakage checks.
+  Emulator tests cover the encrypted store over the real Keystore, real `AlarmManager` arming and cancelling, a real
+  alarm waking the receiver and posting the notification (3 seconds ahead), the secret-visibility notification, the
+  non-exported receiver, no exact-alarm permission, and the Settings card (`RemindersUiTest`). The guard was checked by
+  injecting violations. **Not verified:** boot, app-update, time-change and time-zone re-arm on a device (the shell
+  cannot send those broadcasts to the app; `rearm()` is unit-tested and the receiver's filters are checked); the real
+  system permission dialog and the blocked path; delivery on a physical phone, after a reboot, and under battery
+  optimisation; TalkBack; how close the estimate is in practice.
 
 **Not verified:** a real update installed end to end from a signed GitHub release (needs a published, signed release); behaviour on any physical device (hardware-backed or StrongBox keys, real fingerprint/face hardware, real PBKDF2 timing and its calibration scale-up); the process-lifecycle observer driving auto-lock end to end (needs UI); a real process kill (simulated with a second container over the same files).
 

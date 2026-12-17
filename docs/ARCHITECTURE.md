@@ -20,7 +20,7 @@ Gradle JDK in Android Studio). No machine-specific paths are committed.
 | `:core:designsystem` | Android + Compose | Moon visual identity: palette, theme, typography, shapes, motion, reusable components. |
 | `:core:database` | Android + Room/KSP | `MoonDatabase`, entities, DAOs, migrations, `MoonDatabaseFactory` (the only place a database is created, always through SQLCipher). |
 | `:core:security` | Android | PIN, biometric (BiometricPrompt), Keystore-backed key management, app lock state. Interfaces today. |
-| `:core:notifications` | Android | Notification channels and (later) reminder scheduling. |
+| `:core:notifications` | Android | The reminder channel, the pure `ReminderPlanner` (what to fire and when), the alarm scheduler and the notifier. The only place `AlarmManager` is used. |
 | `:core:updater` | Kotlin/JVM | The only module that may use the network: GitHub release check, hardened HTTPS client, download, checksum and package verification. Pure logic, unit-tested without a device. |
 | `:core:backup` | Kotlin/JVM | The encrypted backup file: format, AES-256-GCM with a PBKDF2 password key, strict validation of imported data. Pure logic, unit-tested without a device; depends only on `:domain`. |
 | `:domain` | Kotlin/JVM | Business models, repository interfaces, prediction interfaces. No Android, no Room. |
@@ -51,6 +51,8 @@ do not know about each other: the database only sees the `DatabaseKeyProvider` i
 - `verifyModuleBoundaries`: rejects any `project(...)` dependency not in the table above, any
   dependency cycle, Android plugins or imports in pure Kotlin/JVM modules, and feature code
   referencing database or security packages.
+- `verifyReminderConfinement`: rejects exact alarms (`setExact*`, `setAlarmClock`, repeating alarms), exact-alarm
+  permissions, and any `AlarmManager` use outside `ReminderAlarms.kt`.
 - `verifyNoPlaintextDatabase`: rejects any production code that builds a Room database outside
   `MoonDatabaseFactory`, a factory without SQLCipher, or direct platform SQLite usage.
 
@@ -98,6 +100,11 @@ do not know about each other: the database only sees the `DatabaseKeyProvider` i
   `:core:backup` for the format, and `ContentResolver` for the file the user picked with the system picker. Import is two
   steps (`readBackup` keeps the decrypted days in memory, `applyBackup` replaces) so the UI can show a preview first.
   See `docs/SECURITY.md`.
+- Reminders: Settings talks to the `ReminderSettings` interface in `:core:common`. `:app`'s `ReminderService` keeps
+  alarms in step with the settings and the data: it watches the database while unlocked (`CyclePredictor` from
+  `:domain`) and writes an encrypted record (`ReminderStore` in `:core:security`); the alarm receiver reads only that
+  record, so it works while locked and never opens the database. Inexact alarms only, enforced by
+  `verifyReminderConfinement`. See `docs/SECURITY.md`.
 - The app declares `INTERNET` and `REQUEST_INSTALL_PACKAGES` solely for the opt-in updater. Nothing else may touch
   the network (enforced by `verifyNetworkConfinement`). `network_security_config.xml` forbids cleartext traffic and
   trusts only the system CAs.
