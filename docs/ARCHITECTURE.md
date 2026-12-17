@@ -22,6 +22,7 @@ Gradle JDK in Android Studio). No machine-specific paths are committed.
 | `:core:security` | Android | PIN, biometric (BiometricPrompt), Keystore-backed key management, app lock state. Interfaces today. |
 | `:core:notifications` | Android | Notification channels and (later) reminder scheduling. |
 | `:core:updater` | Kotlin/JVM | The only module that may use the network: GitHub release check, hardened HTTPS client, download, checksum and package verification. Pure logic, unit-tested without a device. |
+| `:core:backup` | Kotlin/JVM | The encrypted backup file: format, AES-256-GCM with a PBKDF2 password key, strict validation of imported data. Pure logic, unit-tested without a device; depends only on `:domain`. |
 | `:domain` | Kotlin/JVM | Business models, repository interfaces, prediction interfaces. No Android, no Room. |
 | `:data` | Android | Implements domain repositories on top of `:core:database`. |
 | `:feature:home`, `calendar`, `logging`, `insights`, `settings` | Android + Compose | One screen and ViewModel each. Depend only on `:domain`, `:core:common` and `:core:designsystem`. |
@@ -37,6 +38,7 @@ core:database ──► core:common
 core:security ──► core:common
 core:notifications ──► core:common
 core:updater ──► (nothing internal)
+core:backup ──► domain
 core:designsystem, core:common ──► (nothing internal)
 ```
 
@@ -84,7 +86,7 @@ do not know about each other: the database only sees the `DatabaseKeyProvider` i
   literals anywhere outside `:core:updater`; rejects permissions in library manifests; allows only the permissions on
   an explicit list in the root `build.gradle.kts`; rejects a missing `networkSecurityConfig`, cleartext traffic, user-added
   CAs and domain overrides.
-- `verifyNoSensitiveLogging` also covers `:core:updater` and the app's `update` package.
+- `verifyNoSensitiveLogging` also covers `:core:updater`, `:core:backup` and the app's `update` package.
 - Encryption is considered **unverified** until the instrumented test
   `EncryptedDatabaseTest` has run on a device or emulator and passed.
 

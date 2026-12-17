@@ -18,4 +18,20 @@ class FakeCycleDayDao(initial: List<CycleDayEntity> = emptyList()) : CycleDayDao
     override fun observeFlowDays(): Flow<List<CycleDayEntity>> =
         rows.map { all -> all.values.filter { it.flow != "none" }.sortedBy { it.date } }
     override suspend fun getAll(): List<CycleDayEntity> = rows.value.values.sortedBy { it.date }
+    override suspend fun deleteAll() { rows.value = emptyMap() }
+    override suspend fun upsertAll(entities: List<CycleDayEntity>) { rows.value = rows.value + entities.associateBy { it.date } }
+
+    /** Mirrors the @Transaction default method: all-or-nothing. [failOnReplace] simulates a failure part-way. */
+    var failOnReplace = false
+    override suspend fun replaceAll(entities: List<CycleDayEntity>) {
+        val before = rows.value
+        try {
+            deleteAll()
+            if (failOnReplace) throw IllegalStateException("simulated failure")
+            upsertAll(entities)
+        } catch (e: Exception) {
+            rows.value = before
+            throw e
+        }
+    }
 }

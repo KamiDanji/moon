@@ -29,4 +29,11 @@ class InMemoryCycleRepository(initial: List<CycleDay> = emptyList()) : CycleRepo
     override suspend fun upsert(day: CycleDay) { upserts += day; store.value = store.value + (day.date to day) }
 
     override suspend fun delete(date: LocalDate) { store.value = store.value - date }
+
+    override suspend fun allDays(): List<CycleDay> = store.value.values.sortedBy { it.date }
+
+    override suspend fun replaceAll(days: List<CycleDay>) {
+        require(days.map { it.date }.toSet().size == days.size) { "duplicate dates" }
+        store.value = days.associateBy { it.date }
+    }
 }

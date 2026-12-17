@@ -24,6 +24,7 @@ include(":core:database")
 include(":core:security")
 include(":core:notifications")
 include(":core:updater")
+include(":core:backup")
 
 include(":domain")
 include(":data")

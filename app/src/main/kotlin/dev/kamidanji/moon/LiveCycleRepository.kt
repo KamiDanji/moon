@@ -38,6 +38,8 @@ class LiveCycleRepository<D : Any>(
 
     override suspend fun upsert(day: CycleDay) = open(awaitDatabase()).upsert(day)
     override suspend fun delete(date: LocalDate) = open(awaitDatabase()).delete(date)
+    override suspend fun allDays(): List<CycleDay> = open(awaitDatabase()).allDays()
+    override suspend fun replaceAll(days: List<CycleDay>) = open(awaitDatabase()).replaceAll(days)
 
     private suspend fun awaitDatabase(): D = withTimeout(writeWaitMs) { database.filterNotNull().first() }
 }

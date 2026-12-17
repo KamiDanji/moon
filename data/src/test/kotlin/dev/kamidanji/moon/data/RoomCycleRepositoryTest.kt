@@ -88,4 +88,51 @@ class RoomCycleRepositoryTest {
         assertEquals(period("2026-03-01", "2026-03-01"), r.observeMostRecentPeriod().first())
         assertNotNull(r.observeDays(d("2026-03-01")..d("2026-03-31")).first().singleOrNull())
     }
+    // ---------------------------------------------------------------- export / import support
+
+    @Test fun allDaysReturnsEveryLoggedDayOldestFirstIncludingNoneDays() = runBlocking<Unit> {
+        val r = repo(listOf(CycleDayEntity("2026-03-06", "light", "cramps", "", "b"), CycleDayEntity("2026-03-05", "none", "", "calm", "a")))
+        assertEquals(listOf(d("2026-03-05"), d("2026-03-06")), r.allDays().map { it.date })
+        assertEquals(FlowIntensity.NONE, r.allDays().first().flow)
+    }
+
+    @Test fun allDaysSkipsRowsThisVersionCannotReadWithoutFailing() = runBlocking<Unit> {
+        val r = repo(listOf(CycleDayEntity("2026-03-05", "from-the-future", "", "", ""), CycleDayEntity("2026-03-06", "light", "", "", "")))
+        assertEquals(listOf(d("2026-03-06")), r.allDays().map { it.date })
+    }
+
+    @Test fun replaceAllSwapsTheWholeHistoryForTheGivenDays() = runBlocking<Unit> {
+        val r = repo(flow("2026-01-01", "2026-01-02"))
+        val new = listOf(CycleDay(d("2026-05-05"), FlowIntensity.HEAVY, setOf(Symptom.CRAMPS), setOf(Mood.LOW), "n"), CycleDay(d("2026-05-06"), FlowIntensity.NONE))
+        r.replaceAll(new)
+        assertEquals(new, r.allDays())
+        assertNull(r.observeDay(d("2026-01-01")).first())
+    }
+
+    @Test fun replacingWithNothingEmptiesTheHistory() = runBlocking<Unit> {
+        val r = repo(flow("2026-01-01"))
+        r.replaceAll(emptyList())
+        assertEquals(emptyList<CycleDay>(), r.allDays())
+    }
+
+    @Test fun aFailureWhileReplacingLeavesTheOldHistoryUntouched() = runBlocking<Unit> {
+        val dao = FakeCycleDayDao(flow("2026-01-01", "2026-01-02"))
+        val r = RoomCycleRepository(dao)
+        dao.failOnReplace = true
+        try { r.replaceAll(listOf(CycleDay(d("2026-05-05"), FlowIntensity.LIGHT))); org.junit.Assert.fail("must throw") } catch (_: IllegalStateException) { }
+        assertEquals(listOf(d("2026-01-01"), d("2026-01-02")), r.allDays().map { it.date })
+    }
+
+    @Test fun twoEntriesForOneDateAreRefusedBeforeAnythingChanges() = runBlocking<Unit> {
+        val r = repo(flow("2026-01-01"))
+        val dup = listOf(CycleDay(d("2026-05-05"), FlowIntensity.LIGHT), CycleDay(d("2026-05-05"), FlowIntensity.HEAVY))
+        try { r.replaceAll(dup); org.junit.Assert.fail("must throw") } catch (_: IllegalArgumentException) { }
+        assertEquals(listOf(d("2026-01-01")), r.allDays().map { it.date })
+    }
+
+    @Test fun periodsAreRederivedFromTheReplacedHistory() = runBlocking<Unit> {
+        val r = repo(flow("2026-01-01", "2026-01-02"))
+        r.replaceAll(listOf("2026-06-01", "2026-06-02", "2026-06-03").map { CycleDay(d(it), FlowIntensity.MEDIUM) })
+        assertEquals(period("2026-06-01", "2026-06-03"), r.observeMostRecentPeriod().first())
+    }
 }

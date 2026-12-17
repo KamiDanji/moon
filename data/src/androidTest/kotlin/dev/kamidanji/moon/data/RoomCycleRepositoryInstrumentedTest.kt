@@ -53,4 +53,63 @@ class RoomCycleRepositoryInstrumentedTest {
             db.close()
         }
     }
+    // ---------------------------------------------------------------- export / import support, on the real database
+
+    private fun day(date: LocalDate, note: String = "") = CycleDay(date, FlowIntensity.MEDIUM, setOf(Symptom.CRAMPS), setOf(Mood.CALM), note)
+
+    @Test
+    fun replaceAllSwapsTheHistoryAndItSurvivesAnEncryptedReopen() = runBlocking<Unit> {
+        val old = listOf(day(d("2026-01-01"), "old-1"), day(d("2026-01-02"), "old-2"))
+        val new = listOf(day(d("2026-05-05"), "new"), CycleDay(d("2026-05-06"), FlowIntensity.NONE))
+        MoonDatabaseFactory.create(context, provider, name).let { db ->
+            val repo = RoomCycleRepository(db.cycleDayDao())
+            old.forEach { repo.upsert(it) }
+            repo.replaceAll(new)
+            db.close()
+        }
+        val db = MoonDatabaseFactory.create(context, provider, name)
+        try {
+            val repo = RoomCycleRepository(db.cycleDayDao())
+            assertEquals(new, repo.allDays())
+            assertNull(repo.observeDay(d("2026-01-01")).first())
+        } finally { db.close() }
+    }
+
+    @Test
+    fun aFailureInTheMiddleOfReplacingRollsEverythingBackIncludingTheDelete() = runBlocking<Unit> {
+        val old = listOf(day(d("2026-01-01"), "keep-1"), day(d("2026-01-02"), "keep-2"), day(d("2026-01-03"), "keep-3"))
+        val db = MoonDatabaseFactory.create(context, provider, name)
+        try {
+            val repo = RoomCycleRepository(db.cycleDayDao())
+            old.forEach { repo.upsert(it) }
+            // A row with this note makes SQLite abort the insert, after the old rows were already deleted in the same transaction.
+            db.openHelper.writableDatabase.execSQL(
+                "CREATE TRIGGER boom BEFORE INSERT ON cycle_day WHEN NEW.note = 'BOOM' BEGIN SELECT RAISE(ABORT, 'boom'); END",
+            )
+            val replacement = listOf(day(d("2026-06-01"), "a"), day(d("2026-06-02"), "b"), day(d("2026-06-03"), "BOOM"), day(d("2026-06-04"), "c"))
+            try {
+                repo.replaceAll(replacement)
+                org.junit.Assert.fail("the replacement must fail")
+            } catch (_: Exception) { }
+            assertEquals("the old history must be exactly as it was", old, repo.allDays())
+        } finally { db.close() }
+    }
+
+    @Test
+    fun aFiftyThousandDayHistoryCanBeReplacedAndReadBackInReasonableTime() = runBlocking<Unit> {
+        val start = d("1950-01-01")
+        val big = (0 until 50_000).map { CycleDay(start.plusDays(it.toLong()), if (it % 5 == 0) FlowIntensity.LIGHT else FlowIntensity.NONE, note = "n$it") }
+        val db = MoonDatabaseFactory.create(context, provider, name)
+        try {
+            val repo = RoomCycleRepository(db.cycleDayDao())
+            repo.upsert(day(d("2026-01-01")))
+            val t0 = System.nanoTime()
+            repo.replaceAll(big)
+            val replaceMs = (System.nanoTime() - t0) / 1_000_000
+            val back = repo.allDays()
+            android.util.Log.i("MOON_TIMING", "replaceAll(50000) took ${replaceMs} ms")
+            assertEquals(big, back)
+            org.junit.Assert.assertTrue("took ${replaceMs} ms", replaceMs < 60_000)
+        } finally { db.close() }
+    }
 }

@@ -2,6 +2,7 @@ package dev.kamidanji.moon.core.database
 
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
@@ -26,4 +27,17 @@ interface CycleDayDao {
 
     @Query("SELECT * FROM cycle_day ORDER BY date")
     suspend fun getAll(): List<CycleDayEntity>
+
+    @Query("DELETE FROM cycle_day")
+    suspend fun deleteAll()
+
+    @Upsert
+    suspend fun upsertAll(entities: List<CycleDayEntity>)
+
+    /** Replaces every row in one transaction: if any step fails, Room rolls back and the old rows remain. */
+    @Transaction
+    suspend fun replaceAll(entities: List<CycleDayEntity>) {
+        deleteAll()
+        upsertAll(entities)
+    }
 }

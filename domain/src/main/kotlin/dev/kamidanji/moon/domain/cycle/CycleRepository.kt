@@ -28,4 +28,13 @@ interface CycleRepository {
 
     /** Removes the record for [date], returning the day to "not logged". */
     suspend fun delete(date: LocalDate)
+
+    /** Every logged day, oldest first. A snapshot, used for export. */
+    suspend fun allDays(): List<CycleDay>
+
+    /**
+     * Replaces the whole history with [days] as one all-or-nothing step: if anything fails, the previous history is
+     * still there, unchanged. [days] must not contain two entries for one date.
+     */
+    suspend fun replaceAll(days: List<CycleDay>)
 }

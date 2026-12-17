@@ -45,6 +45,7 @@ dependencies {
     implementation(project(":core:security"))
     implementation(project(":core:notifications"))
     implementation(project(":core:updater"))
+    implementation(project(":core:backup"))
     implementation(project(":domain"))
     implementation(project(":data"))
     implementation(project(":feature:home"))

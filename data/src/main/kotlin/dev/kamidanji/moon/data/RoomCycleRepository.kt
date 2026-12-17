@@ -39,6 +39,13 @@ class RoomCycleRepository(
 
     override suspend fun delete(date: LocalDate) = dao.delete(date.toString())
 
+    override suspend fun allDays(): List<CycleDay> = dao.getAll().mapNotNull { it.toDomainOrNull() }
+
+    override suspend fun replaceAll(days: List<CycleDay>) {
+        require(days.map { it.date }.toSet().size == days.size) { "duplicate dates" }
+        dao.replaceAll(days.map { it.toEntity() })
+    }
+
     private fun allPeriods(): Flow<List<Period>> =
         dao.observeFlowDays().map { rows -> grouping.derive(rows.mapNotNull { it.toDomainOrNull() }) }
 }

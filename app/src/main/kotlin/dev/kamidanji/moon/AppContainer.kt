@@ -4,11 +4,15 @@ import android.content.Context
 import dev.kamidanji.moon.core.database.MoonDatabase
 import dev.kamidanji.moon.core.database.MoonDatabaseFactory
 import dev.kamidanji.moon.data.RoomCycleRepository
+import dev.kamidanji.moon.domain.cycle.CycleRepository
 import dev.kamidanji.moon.domain.cycle.CycleUseCases
 import dev.kamidanji.moon.core.security.AppLockState
 import dev.kamidanji.moon.core.security.AutoLockController
 import dev.kamidanji.moon.core.security.AutoLockSettings
+import dev.kamidanji.moon.backup.BackupManager
+import dev.kamidanji.moon.backup.ContentResolverBackupFiles
 import dev.kamidanji.moon.core.common.AppUpdates
+import dev.kamidanji.moon.core.common.DataBackup
 import dev.kamidanji.moon.core.common.SecuritySettings
 import dev.kamidanji.moon.core.security.BiometricAuthorizer
 import dev.kamidanji.moon.core.security.DatabaseKeyManager
@@ -60,6 +64,7 @@ class AppContainer(
     private val databaseName: String = MoonDatabase.NAME,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     private val appUpdatesOverride: AppUpdates? = null,
+    private val dataBackupOverride: DataBackup? = null,
 ) {
     val lockState: AppLockState = InMemoryAppLockState()
     val autoLockSettings = AutoLockSettings(context, securityConfig)
@@ -109,8 +114,14 @@ class AppContainer(
         )
     }
 
-    /** What the cycle screens use. Follows the database as the app locks and unlocks. */
-    val cycleUseCases: CycleUseCases by lazy { CycleUseCases(LiveCycleRepository(database) { RoomCycleRepository(it.cycleDayDao()) }) }
+    /** The cycle data store. Follows the database as the app locks and unlocks. */
+    val cycleRepository: CycleRepository by lazy { LiveCycleRepository(database) { RoomCycleRepository(it.cycleDayDao()) } }
+
+    /** What the cycle screens use. */
+    val cycleUseCases: CycleUseCases by lazy { CycleUseCases(cycleRepository) }
+
+    /** Encrypted export and import for Settings. Works only while unlocked. Tests may supply their own. */
+    val dataBackup: DataBackup by lazy { dataBackupOverride ?: BackupManager(cycleRepository, ContentResolverBackupFiles(context)) }
 
     val keyManager: DatabaseKeyManager get() = checkNotNull(manager) { "AppContainer.initialize() has not completed" }
 

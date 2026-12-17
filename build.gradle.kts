@@ -20,6 +20,7 @@ val allowedDependencies: Map<String, Set<String>> = mapOf(
     ":core:security" to setOf(":core:common"),
     ":core:notifications" to setOf(":core:common"),
     ":core:updater" to emptySet(),
+    ":core:backup" to setOf(":domain"),
     ":domain" to setOf(":core:common"),
     ":data" to setOf(":domain", ":core:common", ":core:database"),
     ":feature:home" to setOf(":domain", ":core:common", ":core:designsystem"),
@@ -28,14 +29,14 @@ val allowedDependencies: Map<String, Set<String>> = mapOf(
     ":feature:insights" to setOf(":domain", ":core:common", ":core:designsystem"),
     ":feature:settings" to setOf(":domain", ":core:common", ":core:designsystem"),
     ":app" to setOf(
-        ":core:common", ":core:designsystem", ":core:database", ":core:security", ":core:notifications", ":core:updater",
+        ":core:common", ":core:designsystem", ":core:database", ":core:security", ":core:notifications", ":core:updater", ":core:backup",
         ":domain", ":data",
         ":feature:home", ":feature:calendar", ":feature:logging", ":feature:insights", ":feature:settings",
     ),
 )
 
 /** Modules that must stay pure Kotlin/JVM (no Android plugin, no android.* imports). */
-val pureJvmModules = setOf(":core:common", ":domain", ":core:updater")
+val pureJvmModules = setOf(":core:common", ":domain", ":core:updater", ":core:backup")
 
 val projectDependencyRegex = Regex("""project\(\s*"(:[^"]+)"\s*\)""")
 
@@ -158,7 +159,7 @@ tasks.register("verifyNoSensitiveLogging") {
     group = "verification"
     description = "Fails if security/database/updater production code logs or prints anything."
     val sources = fileTree(rootDir) {
-        include("core/security/src/main/**/*.kt", "core/database/src/main/**/*.kt", "core/updater/src/main/**/*.kt", "app/src/main/kotlin/**/update/*.kt")
+        include("core/security/src/main/**/*.kt", "core/database/src/main/**/*.kt", "core/updater/src/main/**/*.kt", "core/backup/src/main/**/*.kt", "app/src/main/kotlin/**/update/*.kt", "app/src/main/kotlin/**/backup/*.kt")
     }
     doLast {
         val banned = Regex("""android\.util\.Log|\bLog\.[a-z]+\(|\bprintln\(|\bprint\(|printStackTrace|\bTimber\b|System\.(out|err)""")
