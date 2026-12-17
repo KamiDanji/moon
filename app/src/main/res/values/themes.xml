@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Window theme only. The visual identity comes from MoonTheme in core:designsystem. -->
-    <style name="Theme.Moon" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.Moon" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/moon_window_background</item>
+    </style>
 </resources>

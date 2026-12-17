@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="logging_title">Log</string>
+    <string name="logging_empty_title">Nothing logged yet</string>
+    <string name="logging_empty_message">Daily entries will be recorded here once tracking is available.</string>
+</resources>

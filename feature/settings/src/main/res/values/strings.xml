@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="settings_empty_title">Settings are coming</string>
+    <string name="settings_empty_message">App preferences and privacy options will appear here.</string>
+</resources>

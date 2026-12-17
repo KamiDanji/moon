@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calendar_title">Calendar</string>
+    <string name="calendar_empty_title">No days to show yet</string>
+    <string name="calendar_empty_message">Your cycle calendar will appear here once tracking is available.</string>
+</resources>

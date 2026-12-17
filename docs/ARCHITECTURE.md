@@ -68,3 +68,15 @@ and the tests that use them, when real entities arrive in Sprint 2.
 
 - No `INTERNET` permission. `allowBackup=false`, plus `data_extraction_rules.xml` and
   `backup_rules.xml` excluding every domain.
+
+## UI structure
+
+- `core:designsystem`: `MoonTheme` (Material 3 Expressive, follows the system light/dark setting, dynamic colour off
+  by default), `MoonColors`, `MoonTypography`, `MoonShapes`, `MoonMotion`, and a few reusable components
+  (`MoonScreen`, `MoonCard`, `MoonEmptyState`, `MoonPinPad`). Contrast of the colour pairs is checked by `MoonColorsTest`.
+- `feature:*`: each module has a `XRoute` (connects a `ViewModel`) and a stateless `XScreen`. They know nothing about
+  security or the database.
+- `app`: owns navigation (`navigation/`) and the lock layer (`lock/`). `MoonApp` = theme -> `LockGate` -> `MoonShell`.
+  The shell and every feature screen are only composed while the app is unlocked.
+- PIN digits never enter UI state: the keypad reports key presses, `LockViewModel` keeps them in a `CharArray` that is
+  zeroed after use, and the UI only receives the number of digits entered.

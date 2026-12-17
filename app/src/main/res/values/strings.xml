@@ -1,4 +1,83 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Moon</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_calendar">Calendar</string>
+    <string name="nav_logging">Log</string>
+    <string name="nav_insights">Insights</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Common -->
+    <string name="loading">Loading…</string>
+    <string name="pin_digit">Digit %1$s</string>
+    <string name="pin_delete">Delete last digit</string>
+    <string name="pin_entered_count">%1$d digits entered</string>
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+
+    <!-- Setup -->
+    <string name="setup_title">Create a PIN</string>
+    <string name="setup_subtitle">Choose 6 to 12 digits. Avoid repeated or sequential digits. This PIN protects everything in Moon.</string>
+    <string name="setup_confirm_title">Confirm your PIN</string>
+    <string name="setup_confirm_subtitle">Enter the same PIN again.</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_confirm">Confirm</string>
+
+    <!-- New PIN after biometric recovery -->
+    <string name="newpin_title">Set a new PIN</string>
+    <string name="newpin_subtitle">You unlocked with a biometric. Choose a new PIN to use from now on.</string>
+
+    <!-- Biometric offer -->
+    <string name="offer_title">Unlock with biometrics?</string>
+    <string name="offer_message">You can open Moon with your fingerprint or face instead of typing the PIN. The PIN always keeps working, and it is also your way back in if biometrics change.</string>
+    <string name="offer_enable">Turn on biometric unlock</string>
+    <string name="offer_skip">Not now</string>
+    <string name="biometric_title">Unlock Moon</string>
+    <string name="biometric_subtitle">Use your biometric to continue</string>
+    <string name="biometric_enable_title">Turn on biometric unlock</string>
+
+    <!-- Unlock -->
+    <string name="unlock_title">Moon is locked</string>
+    <string name="unlock_subtitle">Enter your PIN</string>
+    <string name="action_unlock">Unlock</string>
+    <string name="action_use_biometric">Use biometrics</string>
+    <string name="action_forgot_pin">Forgot PIN?</string>
+
+    <!-- Forgot PIN -->
+    <string name="forgot_title">Forgot your PIN?</string>
+    <string name="forgot_message">There is no way to look up or reset a PIN without proof it is you. Moon never sends anything anywhere, so it cannot recover it for you.</string>
+    <string name="forgot_biometric_heading">Use biometrics</string>
+    <string name="forgot_biometric_message">Unlock with your biometric, then choose a new PIN. Your data stays.</string>
+    <string name="forgot_biometric_action">Unlock with biometrics</string>
+    <string name="forgot_no_biometric">Biometric unlock is not turned on, so the only way forward is to erase everything and start again.</string>
+
+    <!-- Erase -->
+    <string name="erase_heading">Erase everything</string>
+    <string name="erase_warning">This permanently deletes all data in Moon and its security keys. It cannot be undone and nothing can be recovered afterwards.</string>
+    <string name="erase_checkbox">I understand that all my data will be permanently deleted</string>
+    <string name="erase_action">Erase everything and start over</string>
+
+    <!-- Recovery -->
+    <string name="recovery_title">Moon can’t open its data</string>
+    <string name="recovery_keys_lost">The security keys that protect the data are missing. This can happen after restoring to a new phone or clearing security settings. The data cannot be recovered.</string>
+    <string name="recovery_data_corrupt">The records that protect the data are damaged. The data cannot be recovered.</string>
+
+    <!-- Messages -->
+    <string name="msg_pin_too_short">The PIN must be at least 6 digits.</string>
+    <string name="msg_pin_too_long">The PIN can be at most 12 digits.</string>
+    <string name="msg_pin_non_digit">The PIN can only contain digits.</string>
+    <string name="msg_pin_identical">Use more than one different digit.</string>
+    <string name="msg_pin_sequential">Avoid straight runs like 123456 or 654321.</string>
+    <string name="msg_pins_do_not_match">The PINs did not match. Start again.</string>
+    <string name="msg_incorrect_pin">Incorrect PIN. %1$d more tries before a short wait.</string>
+    <string name="msg_incorrect_pin_final">Incorrect PIN. Wait before trying again.</string>
+    <string name="msg_locked_out">Too many attempts. Try again in %1$d s.</string>
+    <string name="msg_database_failed">The encrypted data could not be opened. Your PIN was correct, so the file may be damaged. Nothing was changed.</string>
+    <string name="msg_generic_error">Something went wrong. Please try again.</string>
+    <string name="msg_biometrics_changed">Your phone’s biometrics changed, so biometric unlock was turned off. Use your PIN, then turn it on again in settings.</string>
+    <string name="msg_biometric_failed">Biometric unlock did not work. Use your PIN instead.</string>
+    <string name="msg_reset_failed">Could not erase the data. Nothing was changed.</string>
+    <string name="msg_pin_reset_failed">Could not save the new PIN. Please try again.</string>
 </resources>

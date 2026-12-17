@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="insights_title">Insights</string>
+    <string name="insights_empty_title">No insights yet</string>
+    <string name="insights_empty_message">Patterns and predictions will appear here once there is data to learn from.</string>
+</resources>
