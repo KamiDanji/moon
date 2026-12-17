@@ -33,13 +33,16 @@ class EncryptedDatabaseTest {
 
     private fun open() = MoonDatabaseFactory.create(context, provider, name)
 
+    private fun sample(date: String = "2026-03-15", note: String = "hello") = CycleDayEntity(
+        date = date, flow = "heavy", symptoms = "cramps,headache", moods = "anxious,low", note = note,
+    )
+
     @Test
     fun databaseInitialisesAndAcceptsData() = runBlocking<Unit> {
         val db = open()
         try {
-            val id = db.devProbeDao().insert(DevProbeEntity(label = "hello", createdEpochDay = 1))
-            assertTrue(id > 0)
-            assertEquals(listOf("hello"), db.devProbeDao().getAll().map { it.label })
+            db.cycleDayDao().upsert(sample())
+            assertEquals(listOf(sample()), db.cycleDayDao().getAll())
         } finally {
             db.close()
         }
@@ -48,12 +51,20 @@ class EncryptedDatabaseTest {
     @Test
     fun dataPersistsAcrossReopen() = runBlocking<Unit> {
         open().also {
-            it.devProbeDao().insert(DevProbeEntity(label = "persisted", createdEpochDay = 2))
+            it.cycleDayDao().upsert(sample("2026-03-15", note = "private note \u00e9\u00fc"))
+            it.cycleDayDao().upsert(CycleDayEntity("2026-03-16", "none", "fatigue", "calm", "no bleeding today"))
             it.close()
         }
         val reopened = open()
         try {
-            assertEquals(listOf("persisted"), reopened.devProbeDao().getAll().map { it.label })
+            // flow intensity, tags and notes all survive an encrypted close/reopen, exactly
+            assertEquals(
+                listOf(
+                    CycleDayEntity("2026-03-15", "heavy", "cramps,headache", "anxious,low", "private note \u00e9\u00fc"),
+                    CycleDayEntity("2026-03-16", "none", "fatigue", "calm", "no bleeding today"),
+                ),
+                reopened.cycleDayDao().getAll(),
+            )
         } finally {
             reopened.close()
         }
@@ -62,7 +73,7 @@ class EncryptedDatabaseTest {
     @Test
     fun fileIsNotPlainSqliteAndCannotBeOpenedWithOrdinarySqlite() = runBlocking<Unit> {
         open().also {
-            it.devProbeDao().insert(DevProbeEntity(label = "secret-marker-9f3a", createdEpochDay = 3))
+            it.cycleDayDao().upsert(sample(note = "secret-marker-9f3a"))
             it.close()
         }
         val file = dbFile()
@@ -87,13 +98,13 @@ class EncryptedDatabaseTest {
     @Test
     fun wrongKeyCannotReadData() = runBlocking<Unit> {
         open().also {
-            it.devProbeDao().insert(DevProbeEntity(label = "x", createdEpochDay = 4))
+            it.cycleDayDao().upsert(sample())
             it.close()
         }
         val wrong = DatabaseKeyProvider { ByteArray(32) { 7 } }
         val db = MoonDatabaseFactory.create(context, wrong, name)
         try {
-            assertThrows(Exception::class.java) { runBlocking { db.devProbeDao().getAll() } }
+            assertThrows(Exception::class.java) { runBlocking { db.cycleDayDao().getAll() } }
         } finally {
             runCatching { db.close() }
         }
@@ -104,13 +115,13 @@ class EncryptedDatabaseTest {
         val handedOut = mutableListOf<ByteArray>()
         val capturing = DatabaseKeyProvider { key.copyOf().also { handedOut += it } }
         val db = MoonDatabaseFactory.create(context, capturing, name)
-        db.devProbeDao().insert(DevProbeEntity(label = "a", createdEpochDay = 1))
+        db.cycleDayDao().upsert(sample())
         assertEquals(1, handedOut.size)
         // SQLCipher re-keys every new pooled connection from this array, so it must stay intact while open:
         // hammer the database from several threads (forcing extra connections) and require every read to work.
         val failures = java.util.concurrent.atomic.AtomicInteger()
         val threads = List(8) {
-            Thread { repeat(20) { try { runBlocking { db.devProbeDao().getAll() } } catch (e: Throwable) { failures.incrementAndGet() } } }
+            Thread { repeat(20) { try { runBlocking { db.cycleDayDao().getAll() } } catch (e: Throwable) { failures.incrementAndGet() } } }
         }
         threads.forEach(Thread::start); threads.forEach(Thread::join)
         assertEquals("concurrent reads must keep working while the database is open", 0, failures.get())
@@ -130,14 +141,14 @@ class EncryptedDatabaseTest {
         val plainName = "$name.plain"
         try {
             val plain = androidx.room.Room.databaseBuilder(context, MoonDatabase::class.java, plainName).build()
-            plain.devProbeDao().insert(DevProbeEntity(label = "secret-marker-9f3a", createdEpochDay = 5))
+            plain.cycleDayDao().upsert(sample(note = "secret-marker-9f3a"))
             plain.close()
             val file = context.getDatabasePath(plainName)
             val header = file.inputStream().use { s -> ByteArray(16).also { s.read(it) } }
             assertTrue(String(header, Charsets.ISO_8859_1).startsWith("SQLite format 3"))
             assertTrue(String(file.readBytes(), Charsets.ISO_8859_1).contains("secret-marker-9f3a"))
             SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
-                db.rawQuery("SELECT count(*) FROM dev_probe", null).use { c ->
+                db.rawQuery("SELECT count(*) FROM cycle_day", null).use { c ->
                     assertTrue(c.moveToFirst()); assertEquals(1, c.getInt(0))
                 }
             }

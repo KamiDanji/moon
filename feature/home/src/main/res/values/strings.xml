@@ -1,6 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home_title">Home</string>
-    <string name="home_empty_title">Nothing here yet</string>
-    <string name="home_empty_message">Your cycle overview will appear here once tracking is available.</string>
+    <string name="home_loading">Loading…</string>
+    <string name="home_failed_title">Couldn\'t load your data</string>
+    <string name="home_failed_message">Lock Moon and unlock it again. If this keeps happening, your data is still safe on this phone.</string>
+
+    <string name="home_today_heading">Today</string>
+    <string name="home_today_not_logged">You haven\'t logged today yet.</string>
+    <string name="home_today_action_log">Log today</string>
+    <string name="home_today_logged">Logged for today</string>
+    <string name="home_today_flow">Flow: %1$s</string>
+    <string name="home_today_action_edit">Edit today\'s log</string>
+
+    <string name="home_flow_none">No flow</string>
+    <string name="home_flow_spotting">Spotting</string>
+    <string name="home_flow_light">Light</string>
+    <string name="home_flow_medium">Medium</string>
+    <string name="home_flow_heavy">Heavy</string>
+
+    <string name="home_period_heading">Most recent period</string>
+    <string name="home_period_none">No period recorded yet. Log a day with flow and it will show up here.</string>
+    <string name="home_period_range">%1$s – %2$s</string>
+    <plurals name="home_period_length">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="home_period_day_today">Today is day %1$d of this period.</string>
+    <plurals name="home_period_started_ago">
+        <item quantity="one">Started %1$d day ago.</item>
+        <item quantity="other">Started %1$d days ago.</item>
+    </plurals>
 </resources>

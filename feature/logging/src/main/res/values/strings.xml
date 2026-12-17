@@ -1,6 +1,62 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="logging_title">Log</string>
-    <string name="logging_empty_title">Nothing logged yet</string>
-    <string name="logging_empty_message">Daily entries will be recorded here once tracking is available.</string>
+    <string name="logging_loading">Loading…</string>
+    <string name="logging_load_failed_title">Couldn\'t load this day</string>
+    <string name="logging_load_failed_message">Nothing was changed. Try another day, or lock Moon and unlock it again.</string>
+
+    <string name="logging_previous_day">Previous day</string>
+    <string name="logging_next_day">Next day</string>
+    <string name="logging_today">Today</string>
+    <string name="logging_status_logged">Logged</string>
+    <string name="logging_status_not_logged">Not logged yet</string>
+
+    <string name="logging_flow_heading">Flow</string>
+    <string name="logging_flow_hint">Choose one to log this day. “No flow” records that you checked and there was no bleeding.</string>
+    <string name="logging_flow_none">No flow</string>
+    <string name="logging_flow_spotting">Spotting</string>
+    <string name="logging_flow_light">Light</string>
+    <string name="logging_flow_medium">Medium</string>
+    <string name="logging_flow_heavy">Heavy</string>
+
+    <string name="logging_symptoms_heading">Symptoms</string>
+    <string name="symptom_cramps">Cramps</string>
+    <string name="symptom_headache">Headache</string>
+    <string name="symptom_back_pain">Back pain</string>
+    <string name="symptom_bloating">Bloating</string>
+    <string name="symptom_breast_tenderness">Breast tenderness</string>
+    <string name="symptom_fatigue">Fatigue</string>
+    <string name="symptom_nausea">Nausea</string>
+    <string name="symptom_acne">Acne</string>
+    <string name="symptom_cravings">Cravings</string>
+    <string name="symptom_insomnia">Insomnia</string>
+
+    <string name="logging_mood_heading">Mood</string>
+    <string name="mood_happy">Happy</string>
+    <string name="mood_calm">Calm</string>
+    <string name="mood_energetic">Energetic</string>
+    <string name="mood_anxious">Anxious</string>
+    <string name="mood_irritable">Irritable</string>
+    <string name="mood_sad">Sad</string>
+    <string name="mood_low">Low</string>
+    <string name="mood_emotional">Emotional</string>
+
+    <string name="logging_note_heading">Note</string>
+    <string name="logging_note_label">Private note</string>
+    <string name="logging_note_counter">%1$d / %2$d</string>
+    <string name="logging_note_too_long">The note is too long.</string>
+
+    <string name="logging_save">Save</string>
+    <string name="logging_clear">Clear this day</string>
+    <string name="logging_clear_title">Clear this day?</string>
+    <string name="logging_clear_message">This removes everything logged for this day. It can\'t be undone.</string>
+    <string name="logging_clear_confirm">Clear day</string>
+    <string name="logging_clear_cancel">Keep it</string>
+
+    <string name="logging_message_saved">Saved.</string>
+    <string name="logging_message_cleared">Day cleared.</string>
+    <string name="logging_message_note_too_long">The note is too long, so nothing was saved.</string>
+    <string name="logging_message_future">You can\'t log a day that hasn\'t happened yet.</string>
+    <string name="logging_message_save_failed">Couldn\'t save. Nothing was changed; try again.</string>
+    <string name="logging_message_clear_failed">Couldn\'t clear this day. Nothing was changed; try again.</string>
 </resources>

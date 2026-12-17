@@ -20,6 +20,10 @@ android {
     defaultConfig {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    // Exported Room schemas feed the migration tests (MigrationTestHelper reads them as assets).
+    sourceSets {
+        getByName("androidTest") { assets.directories.add("$projectDir/schemas") }
+    }
 }
 
 // Room schemas are version controlled in core/database/schemas.
@@ -39,4 +43,7 @@ dependencies {
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.room.testing)
+    androidTestImplementation(libs.sqlcipher.android)
+    androidTestImplementation(libs.androidx.sqlite.framework)
 }

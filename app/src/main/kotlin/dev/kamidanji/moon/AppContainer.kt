@@ -3,10 +3,15 @@ package dev.kamidanji.moon
 import android.content.Context
 import dev.kamidanji.moon.core.database.MoonDatabase
 import dev.kamidanji.moon.core.database.MoonDatabaseFactory
+import dev.kamidanji.moon.data.RoomCycleRepository
+import dev.kamidanji.moon.domain.cycle.CycleUseCases
 import dev.kamidanji.moon.core.security.AppLockState
 import dev.kamidanji.moon.core.security.AutoLockController
 import dev.kamidanji.moon.core.security.AutoLockSettings
+import dev.kamidanji.moon.core.common.SecuritySettings
+import dev.kamidanji.moon.core.security.BiometricAuthorizer
 import dev.kamidanji.moon.core.security.DatabaseKeyManager
+import dev.kamidanji.moon.core.security.KeyManagerSecuritySettings
 import dev.kamidanji.moon.core.security.InMemoryAppLockState
 import dev.kamidanji.moon.core.security.SecurityConfig
 import dev.kamidanji.moon.core.security.SecurityState
@@ -65,6 +70,25 @@ class AppContainer(
 
     @Volatile private var manager: DatabaseKeyManager? = null
     @Volatile private var autoLock: AutoLockController? = null
+
+    /**
+     * Supplies the biometric prompt for the screen currently shown, or null if there is none. Set by the UI only
+     * while it is on screen (so no Activity is retained).
+     */
+    @Volatile var settingsAuthorizer: BiometricAuthorizer? = null
+
+    /** The security preferences Settings may use. Available once [initialize] has completed. */
+    val securitySettings: SecuritySettings by lazy {
+        KeyManagerSecuritySettings(
+            manager = keyManager,
+            readAutoLock = autoLockSettings::get,
+            writeAutoLock = autoLockSettings::set,
+            authorizer = { settingsAuthorizer },
+        )
+    }
+
+    /** What the cycle screens use. Follows the database as the app locks and unlocks. */
+    val cycleUseCases: CycleUseCases by lazy { CycleUseCases(LiveCycleRepository(database) { RoomCycleRepository(it.cycleDayDao()) }) }
 
     val keyManager: DatabaseKeyManager get() = checkNotNull(manager) { "AppContainer.initialize() has not completed" }
 

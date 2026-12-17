@@ -17,6 +17,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import dev.kamidanji.moon.core.designsystem.MoonMotion
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import dev.kamidanji.moon.AppContainer
+import java.time.LocalDate
 import dev.kamidanji.moon.feature.calendar.CalendarRoute
 import dev.kamidanji.moon.feature.home.HomeRoute
 import dev.kamidanji.moon.feature.insights.InsightsRoute
@@ -31,7 +36,7 @@ import dev.kamidanji.moon.feature.settings.SettingsRoute
  * back from Home leaves the app.
  */
 @Composable
-fun MoonShell() {
+fun MoonShell(container: AppContainer) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -40,7 +45,7 @@ fun MoonShell() {
         navigationSuiteItems = {
             MoonDestination.entries.forEach { destination ->
                 item(
-                    selected = currentDestination?.hierarchy?.any { it.route == destination.route } == true,
+                    selected = currentDestination?.hierarchy?.any { it.route?.substringBefore('?') == destination.route } == true,
                     onClick = {
                         navController.navigate(destination.route) {
                             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -63,11 +68,33 @@ fun MoonShell() {
             popEnterTransition = { fadeIn(MoonMotion.medium()) },
             popExitTransition = { fadeOut(MoonMotion.short()) },
         ) {
-            composable(MoonDestination.Home.route) { HomeRoute() }
-            composable(MoonDestination.Calendar.route) { CalendarRoute() }
-            composable(MoonDestination.Logging.route) { LoggingRoute() }
+            composable(MoonDestination.Home.route) {
+                HomeRoute(container.cycleUseCases, onLogToday = { navController.openLogging(null) })
+            }
+            composable(MoonDestination.Calendar.route) {
+                CalendarRoute(container.cycleUseCases, onLogDate = { navController.openLogging(it) })
+            }
+            composable(
+                route = LOGGING_PATTERN,
+                arguments = listOf(navArgument(LOGGING_DATE_ARG) { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { entry ->
+                val date = entry.arguments?.getString(LOGGING_DATE_ARG)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                LoggingRoute(container.cycleUseCases, date)
+            }
             composable(MoonDestination.Insights.route) { InsightsRoute() }
-            composable(MoonDestination.Settings.route) { SettingsRoute() }
+            composable(MoonDestination.Settings.route) { SettingsDestination(container) }
         }
+    }
+}
+
+private const val LOGGING_DATE_ARG = "date"
+private val LOGGING_PATTERN = "${MoonDestination.Logging.route}?$LOGGING_DATE_ARG={$LOGGING_DATE_ARG}"
+
+/** Opens the logging tab for [date] (today when null) from another screen. */
+private fun NavHostController.openLogging(date: LocalDate?) {
+    val route = if (date == null) MoonDestination.Logging.route else "${MoonDestination.Logging.route}?$LOGGING_DATE_ARG=$date"
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
     }
 }

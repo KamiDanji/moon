@@ -32,6 +32,11 @@ Auto-lock: 1 minute in the background (default) or immediately. A timer plus a m
 return, so a frozen process cannot stay unlocked. Locking wipes the in-memory key and closes the database.
 A `lock()` that arrives while an unlock is in flight wins.
 
+Settings can turn biometric unlock on or off and change the auto-lock delay, through the `SecuritySettings`
+interface. Turning biometrics on checks availability first, needs one successful biometric, and is re-checked
+afterwards (a bare success code is not trusted). Turning it off removes only the biometric key and its wrapped
+copy; the PIN, the database key and the encryption are untouched. Settings cannot change the PIN, lock, unlock or erase.
+
 ## Forgotten PIN, lost keys, and reset
 
 - **Forgotten PIN, biometrics enabled:** unlock with a biometric, then set a new PIN. This permission exists only in the session just unlocked by a biometric, is single-use, and ends on lock. Android device credentials (phone PIN/pattern) are deliberately **not** accepted anywhere.
@@ -53,6 +58,8 @@ A `lock()` that arrives while an unlock is in flight wins.
 - **The key is in memory while unlocked.** SQLCipher keeps the passphrase array referenced for the database's lifetime (every pooled connection re-keys from it), so it cannot be wiped early. Moon zeroes its copy when the database closes. The JVM may also have made copies that cannot be wiped (garbage collector, strings). A memory dump of an unlocked app can reveal the key.
 - **Tampering with the throttle file** by someone who can write the app's private directory (that already implies root or app compromise).
 - **A short PIN protects little against an attacker who can run the verifier offline with the device's Keystore.** The pepper key cannot be extracted, so offline guessing needs the device, but code execution on the device would allow fast guessing. This is why the PIN is a gate on a random key, not the key itself, and why the minimum is 6 digits.
+- **Notes are typed with the system keyboard.** Moon turns autocorrect off for the note field but cannot stop a
+  keyboard app from keeping personalised suggestions. The PIN never goes through the keyboard (Moon's own keypad).
 - **Biometric weakness:** anyone who can pass the phone's strong-biometric check (for example by holding the phone to the owner's finger) can unlock Moon and set a new PIN. That is the intended recovery path.
 - **Hardware backing.** Keystore keys use StrongBox when the device has it, otherwise the TEE, otherwise software. Moon reads the level Android reports; it does not assume hardware.
 

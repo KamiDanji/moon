@@ -65,7 +65,7 @@ fun LockGate(container: AppContainer, content: @Composable () -> Unit) {
     }
 }
 
-private fun Context.findFragmentActivity(): FragmentActivity? {
+internal fun Context.findFragmentActivity(): FragmentActivity? {
     var c: Context? = this
     while (c is ContextWrapper) {
         if (c is FragmentActivity) return c

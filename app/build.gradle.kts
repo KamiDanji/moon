@@ -23,9 +23,21 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
+
+    // The release build type is deliberately unconfigured: no signing config, no credentials anywhere in the
+    // repository, and no shrinking yet (R8 rules for Room and SQLCipher still have to be written and tested on a
+    // device first). `assembleRelease` therefore produces an UNSIGNED apk that cannot be installed as-is.
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            isDebuggable = false
+        }
+    }
 }
 
 dependencies {
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     // App is the composition root: it is the only module that sees every other module.
     implementation(project(":core:common"))
     implementation(project(":core:designsystem"))

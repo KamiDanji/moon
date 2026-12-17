@@ -41,7 +41,7 @@ class LockGateTest {
 
     private fun assertAppHidden() {
         compose.onAllNodesWithTag("nav_home").assertCountEquals(0)
-        compose.onAllNodesWithText("Nothing here yet").assertCountEquals(0)
+        compose.onAllNodesWithTag("home_today_card").assertCountEquals(0)
     }
 
     // ---------------------------------------------------------------- first-time setup
@@ -110,7 +110,7 @@ class LockGateTest {
         compose.enterPin(GOOD_PIN)
         tap("Unlock")
         compose.waitForTag("nav_home")
-        compose.waitForText("Nothing here yet")
+        compose.waitForTag("home_today_card")
     }
 
     @Test fun aWrongPinShowsAnErrorAndKeepsTheAppHidden() {

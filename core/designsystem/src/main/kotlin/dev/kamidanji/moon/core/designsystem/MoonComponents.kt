@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -56,6 +57,9 @@ fun MoonScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            // With edge-to-edge the keyboard overlays the window instead of resizing it; this keeps the focused
+            // field (the Logging note) scrollable above the keyboard.
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = MoonSpacing.Large, vertical = MoonSpacing.Large),
     ) {

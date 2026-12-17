@@ -1,6 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="calendar_title">Calendar</string>
-    <string name="calendar_empty_title">No days to show yet</string>
-    <string name="calendar_empty_message">Your cycle calendar will appear here once tracking is available.</string>
+    <string name="calendar_loading">Loading…</string>
+    <string name="calendar_failed_title">Couldn\'t load this month</string>
+    <string name="calendar_failed_message">Lock Moon and unlock it again. Your data is still safe on this phone.</string>
+
+    <string name="calendar_previous_month">Previous month</string>
+    <string name="calendar_next_month">Next month</string>
+    <string name="calendar_today">Today</string>
+
+    <string name="calendar_day_description">%1$s, %2$s</string>
+    <string name="calendar_state_period">period day</string>
+    <string name="calendar_state_logged">logged</string>
+    <string name="calendar_state_not_logged">not logged</string>
+    <string name="calendar_state_today">today</string>
+
+    <string name="calendar_legend_period">Period day</string>
+    <string name="calendar_legend_logged">Logged, no flow</string>
+
+    <string name="calendar_selected_not_logged">Nothing logged for this day.</string>
+    <string name="calendar_selected_flow">Flow: %1$s</string>
+    <plurals name="calendar_selected_symptoms">
+        <item quantity="one">%1$d symptom</item>
+        <item quantity="other">%1$d symptoms</item>
+    </plurals>
+    <plurals name="calendar_selected_moods">
+        <item quantity="one">%1$d mood</item>
+        <item quantity="other">%1$d moods</item>
+    </plurals>
+    <string name="calendar_selected_has_note">Has a note</string>
+    <string name="calendar_action_log">Log this day</string>
+    <string name="calendar_action_edit">View or edit this day</string>
+    <string name="calendar_future_day">This day hasn\'t happened yet.</string>
+
+    <string name="calendar_flow_none">No flow</string>
+    <string name="calendar_flow_spotting">Spotting</string>
+    <string name="calendar_flow_light">Light</string>
+    <string name="calendar_flow_medium">Medium</string>
+    <string name="calendar_flow_heavy">Heavy</string>
 </resources>

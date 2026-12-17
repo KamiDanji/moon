@@ -5,7 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import androidx.test.core.app.ApplicationProvider
 import dev.kamidanji.moon.core.common.DatabaseLockedException
-import dev.kamidanji.moon.core.database.DevProbeEntity
+import dev.kamidanji.moon.core.database.CycleDayEntity
 import dev.kamidanji.moon.core.security.AutoLockTimeout
 import dev.kamidanji.moon.core.security.LockState
 import dev.kamidanji.moon.core.security.ProvisionResult
@@ -91,9 +91,9 @@ class SecureDatabaseLifecycleTest {
     }
 
     private suspend fun insert(app: AppContainer, label: String) =
-        await(app.database).devProbeDao().insert(DevProbeEntity(label = label, createdEpochDay = 1))
+        await(app.database).cycleDayDao().upsert(CycleDayEntity(date = label, flow = "light", symptoms = "", moods = "", note = "n-$label"))
 
-    private suspend fun labels(app: AppContainer) = await(app.database).devProbeDao().getAll().map { it.label }
+    private suspend fun labels(app: AppContainer) = await(app.database).cycleDayDao().getAll().map { it.date }
 
     @Test fun firstRunHasNoDatabaseUntilSetupThenInitialisesAnEncryptedOne() = runBlocking<Unit> {
         val app = startProcess()

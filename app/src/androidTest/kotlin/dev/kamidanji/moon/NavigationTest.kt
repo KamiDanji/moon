@@ -4,7 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import org.junit.After
@@ -24,46 +24,46 @@ class NavigationTest {
 
     @After fun cleanUp() = env.cleanUp()
 
-    private val emptyTitles = mapOf(
-        "nav_home" to "Nothing here yet",
-        "nav_calendar" to "No days to show yet",
-        "nav_logging" to "Nothing logged yet",
-        "nav_insights" to "No insights yet",
-        "nav_settings" to "Settings are coming",
+    /** A tag that exists only on each destination's own screen. */
+    private val screenTags = mapOf(
+        "nav_home" to "home_today_card",
+        "nav_calendar" to "calendar_month_title",
+        "nav_logging" to "logging_date",
+        "nav_settings" to "settings_biometric",
     )
 
+    private fun waitForInsights() = compose.waitForText("No insights yet")
+
     @Test fun startsOnHome() {
-        compose.waitForText(emptyTitles.getValue("nav_home"))
+        compose.waitForTag("home_today_card")
         compose.onNodeWithTag("nav_home").assertIsSelected()
     }
 
-    @Test fun allFiveDestinationsAreReachableAndShowTheirOwnEmptyState() {
-        emptyTitles.forEach { (tag, title) ->
+    @Test fun allFiveDestinationsAreReachableAndShowTheirOwnScreen() {
+        (screenTags + ("nav_insights" to "")).forEach { (tag, screenTag) ->
             compose.onNodeWithTag(tag).performClick()
-            compose.waitForText(title)
+            if (tag == "nav_insights") waitForInsights() else compose.waitForTag(screenTag)
             compose.onNodeWithTag(tag).assertIsSelected()
             // Only the current destination's content is shown.
-            emptyTitles.filterKeys { it != tag }.values.forEach { other ->
-                compose.onAllNodesWithText(other).assertCountEquals(0)
-            }
+            screenTags.filterKeys { it != tag }.values.forEach { other -> compose.onAllNodesWithTag(other).assertCountEquals(0) }
         }
     }
 
     @Test fun backFromAnotherTabReturnsToHome() {
         compose.onNodeWithTag("nav_calendar").performClick()
-        compose.waitForText("No days to show yet")
+        compose.waitForTag("calendar_month_title")
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.waitForText("Nothing here yet")
+        compose.waitForTag("home_today_card")
         compose.onNodeWithTag("nav_home").assertIsSelected()
-        compose.onAllNodesWithText("No days to show yet").assertCountEquals(0)
+        compose.onAllNodesWithTag("calendar_month_title").assertCountEquals(0)
     }
 
     @Test fun switchingTabsRepeatedlyDoesNotStackScreens() {
         repeat(3) {
             compose.onNodeWithTag("nav_insights").performClick()
-            compose.waitForText("No insights yet")
+            waitForInsights()
             compose.onNodeWithTag("nav_home").performClick()
-            compose.waitForText("Nothing here yet")
+            compose.waitForTag("home_today_card")
         }
         // One Back from Home would leave the app; the activity must still be going before that.
         compose.onNodeWithTag("nav_home").assertIsSelected()

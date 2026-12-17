@@ -49,11 +49,27 @@ do not know about each other: the database only sees the `DatabaseKeyProvider` i
 - `verifyNoPlaintextDatabase`: rejects any production code that builds a Room database outside
   `MoonDatabaseFactory`, a factory without SQLCipher, or direct platform SQLite usage.
 
-## Database test scaffolding
+## Cycle data model
 
-`DevProbeEntity` and `DevProbeDao` in `:core:database` exist only because Room needs at least one
-entity and the encryption tests need something to write. They are not product tables. Remove them,
-and the tests that use them, when real entities arrive in Sprint 2.
+- `CycleDay` is one *logged* day: date, flow (`NONE`, `SPOTTING`, `LIGHT`, `MEDIUM`, `HEAVY`), symptoms, moods and a
+  note. A day with no record was never logged. `NONE` is a real, recordable value ("checked, no bleeding"), so
+  repositories return `CycleDay?` and never a default.
+- Symptoms and moods are fixed sets stored by **stable ids** (`back_pain`, `calm`, ...), never by display text.
+  The ids are pinned by tests: renaming one would orphan stored data. Unknown ids from a newer app version are
+  ignored on read; rows with an unknown flow id or an unparsable date are skipped, never guessed at or deleted.
+- A `Period` is **never stored**. `PeriodGrouping` (`ConsecutiveFlowDays` in V1) derives periods from every logged
+  day: any flow other than `NONE` is a flow day, consecutive flow days form one period, and a recorded `NONE` day
+  or a missing date ends it. Start and end are the first and last flow dates. More sophisticated rules can replace
+  this algorithm without any database change.
+- `CycleRepository` period queries always look at the whole history, so a period that crosses a month or year
+  boundary has its true start and end in every window, and Home can show the most recent period from any time.
+- Storage: table `cycle_day` (`date` ISO text primary key, `flow`, `symptoms`, `moods` as comma-separated stable ids,
+  `note`). Schema version 2; the version-1 and version-2 schemas are exported in `core/database/schemas/`.
+  Migration 1 -> 2 creates `cycle_day` and drops the old `dev_probe` scaffolding table (it never held user data).
+  Destructive migration is never enabled.
+- `LiveCycleRepository` (in `:app`) follows the encrypted database as the app locks and unlocks: observations emit
+  nothing while it is closed, and writes wait briefly for it or fail; they are never silently dropped.
+- Not built, on purpose: predictions, fertility calculations, medical advice, custom tags.
 
 ## Database and key design
 
@@ -80,3 +96,15 @@ and the tests that use them, when real entities arrive in Sprint 2.
   The shell and every feature screen are only composed while the app is unlocked.
 - PIN digits never enter UI state: the keypad reports key presses, `LockViewModel` keeps them in a `CharArray` that is
   zeroed after use, and the UI only receives the number of digits entered.
+
+- Features reach cycle data only through `CycleUseCases` (domain) and security preferences only through
+  `SecuritySettings` (`:core:common`, implemented in `:core:security`). Settings can change the biometric opt-in and
+  the auto-lock delay; it has no operation that touches the PIN, locks, unlocks or erases.
+- Navigation: Home and Calendar open the Logging tab, optionally for a given date (`logging?date=YYYY-MM-DD`).
+
+## Release build
+
+The `release` build type is deliberately unconfigured: no signing configuration and no credentials in the repository,
+and no shrinking yet (R8 rules for Room and SQLCipher must be written and tested on a device first).
+`./gradlew assembleRelease` produces `app-release-unsigned.apk`, which cannot be installed until it is signed outside
+the repository. Release builds are not debuggable and, like debug builds, have no `INTERNET` permission.

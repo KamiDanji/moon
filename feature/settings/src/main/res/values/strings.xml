@@ -1,6 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_title">Settings</string>
-    <string name="settings_empty_title">Settings are coming</string>
-    <string name="settings_empty_message">App preferences and privacy options will appear here.</string>
+    <string name="settings_loading">Loading…</string>
+
+    <string name="settings_security_heading">Security</string>
+    <string name="settings_biometric_title">Biometric unlock</string>
+    <string name="settings_biometric_on">On. You can open Moon with your fingerprint or face. Your PIN always works too.</string>
+    <string name="settings_biometric_off">Off. Turn it on to open Moon with your fingerprint or face. Your PIN keeps working either way.</string>
+    <string name="settings_biometric_none_enrolled">Not available: no fingerprint or face is set up on this phone yet.</string>
+    <string name="settings_biometric_no_hardware">Not available: this phone has no suitable biometric sensor.</string>
+    <string name="settings_biometric_temporarily_unavailable">Not available right now. Try again in a moment.</string>
+    <string name="settings_biometric_unsupported">Not available on this phone.</string>
+
+    <string name="settings_autolock_heading">Auto-lock</string>
+    <string name="settings_autolock_description">How soon Moon locks after you leave it.</string>
+    <string name="settings_autolock_immediately">Immediately</string>
+    <string name="settings_autolock_one_minute">After 1 minute</string>
+
+    <string name="settings_privacy_heading">Privacy</string>
+    <string name="settings_privacy_message">Everything you log stays on this phone, encrypted. Moon has no internet access, no account and no analytics.</string>
+
+    <string name="settings_message_biometric_cancelled">Biometric unlock was not turned on.</string>
+    <string name="settings_message_biometric_locked_out">Too many attempts. Android has paused biometrics for now. Use your PIN, or try again later.</string>
+    <string name="settings_message_biometric_failed">Couldn\'t turn on biometric unlock. It is still off, and your PIN works as before.</string>
+    <string name="settings_message_autolock_not_saved">Couldn\'t save that choice. The previous setting is still in effect.</string>
+    <string name="settings_message_dismiss">Dismiss</string>
 </resources>

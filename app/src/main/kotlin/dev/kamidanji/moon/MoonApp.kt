@@ -18,7 +18,7 @@ fun MoonApp(container: AppContainer, darkTheme: Boolean? = null) {
     // The surface gives every screen (including the lock screens) the theme's background and default text colour.
     val content: @Composable () -> Unit = {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
-            LockGate(container) { MoonShell() }
+            LockGate(container) { MoonShell(container) }
         }
     }
     if (darkTheme == null) MoonTheme(content = content) else MoonTheme(darkTheme = darkTheme, content = content)
