@@ -126,6 +126,11 @@ do not know about each other: the database only sees the `DatabaseKeyProvider` i
   the auto-lock delay and the PIN (only by proving the current PIN); it cannot lock, unlock, erase or reset.
 - Settings reaches updates only through `AppUpdates` (`:core:common`, implemented by `ManagerAppUpdates` in `:app`). It
   cannot see the network, files or the installer. Every step (check, download, install) starts from a button press.
+- Insights is descriptive only. `InsightsCalculator` (pure, in `:domain`) turns the logged days into counts and
+  averages: recent cycle and period lengths, the most logged symptoms and moods over 90 days, and how many of the last
+  30 days were logged. It shares `CyclePredictor`'s cycle rules (gaps of 15 to 90 days, last six cycles), so Insights
+  and the Home estimate cannot disagree. It makes no judgement of what is normal and no fertility or health claim; the
+  screen says so. Bars are decoration only: every row carries its label and value as text.
 - Navigation: Home and Calendar open the Logging tab, optionally for a given date (`logging?date=YYYY-MM-DD`).
 
 ## Updates

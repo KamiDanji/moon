@@ -41,14 +41,10 @@ object CyclePredictor {
      * @return null until there are at least [MIN_CYCLES] plausible complete cycles.
      */
     fun predict(periods: Collection<Period>): CyclePrediction? {
-        val starts = periods.map { it.start }.distinct().sorted()
-        if (starts.size < MIN_CYCLES + 1) return null
-        val cycles = starts.zipWithNext { a, b -> ChronoUnit.DAYS.between(a, b).toInt() }
-            .filter { it in MIN_CYCLE_DAYS..MAX_CYCLE_DAYS }
-            .takeLast(MAX_CYCLES)
+        val cycles = recentCycleLengths(periods)
         if (cycles.size < MIN_CYCLES) return null
         val average = roundedMean(cycles)
-        val last = starts.last()
+        val last = periods.maxOf { it.start }
         return CyclePrediction(
             nextStart = last.plusDays(average.toLong()),
             earliest = last.plusDays(cycles.min().toLong()),
@@ -59,5 +55,17 @@ object CyclePredictor {
         )
     }
 
-    private fun roundedMean(values: List<Int>): Int = (values.sum() * 2 + values.size) / (values.size * 2)
+    /**
+     * The lengths in days of the most recent plausible cycles, oldest first. Shared with Insights so that what the
+     * estimate is based on and what Insights shows can never disagree.
+     */
+    internal fun recentCycleLengths(periods: Collection<Period>): List<Int> {
+        val starts = periods.map { it.start }.distinct().sorted()
+        return starts.zipWithNext { a, b -> ChronoUnit.DAYS.between(a, b).toInt() }
+            .filter { it in MIN_CYCLE_DAYS..MAX_CYCLE_DAYS }
+            .takeLast(MAX_CYCLES)
+    }
+
+    /** The mean, rounded half up. */
+    internal fun roundedMean(values: List<Int>): Int = (values.sum() * 2 + values.size) / (values.size * 2)
 }

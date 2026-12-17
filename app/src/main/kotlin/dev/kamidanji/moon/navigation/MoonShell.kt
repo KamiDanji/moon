@@ -81,7 +81,7 @@ fun MoonShell(container: AppContainer) {
                 val date = entry.arguments?.getString(LOGGING_DATE_ARG)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                 LoggingRoute(container.cycleUseCases, date)
             }
-            composable(MoonDestination.Insights.route) { InsightsRoute() }
+            composable(MoonDestination.Insights.route) { InsightsRoute(container.cycleUseCases) }
             composable(MoonDestination.Settings.route) { SettingsDestination(container) }
         }
     }

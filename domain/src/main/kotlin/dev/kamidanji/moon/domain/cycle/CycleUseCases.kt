@@ -18,6 +18,7 @@ class CycleUseCases(
     val clearDay = ClearDay(repository)
     val observeCalendarMonth = ObserveCalendarMonth(repository)
     val observeHomeSummary = ObserveHomeSummary(repository)
+    val observeInsights = ObserveInsights(repository)
 
     fun today(): LocalDate = LocalDate.now(clock)
 

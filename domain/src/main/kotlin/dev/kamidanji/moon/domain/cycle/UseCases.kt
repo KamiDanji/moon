@@ -5,6 +5,8 @@ import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 sealed interface LogDayResult {
     data object Saved : LogDayResult
@@ -57,6 +59,14 @@ data class HomeSummary(
     /** An estimate of the next period from the logged history, or null when there is not enough to estimate. */
     val estimate: CyclePrediction? = null,
 )
+
+/** Everything Insights describes, recomputed whenever a logged day changes. */
+class ObserveInsights(private val repository: CycleRepository) {
+    operator fun invoke(today: LocalDate): Flow<InsightsSummary> =
+        repository.observeDays(LocalDate.of(1900, 1, 1)..LocalDate.of(2200, 12, 31))
+            .map { days -> InsightsCalculator.summarize(days, today) }
+            .distinctUntilChanged()
+}
 
 class ObserveHomeSummary(private val repository: CycleRepository) {
     operator fun invoke(today: LocalDate): Flow<HomeSummary> =

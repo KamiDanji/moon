@@ -1,6 +1,60 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="insights_title">Insights</string>
+    <string name="insights_loading">Loading…</string>
+    <string name="insights_failed_title">Insights could not load</string>
+    <string name="insights_failed_message">Moon could not read your data just now. Close and reopen the app, then try again.</string>
     <string name="insights_empty_title">No insights yet</string>
-    <string name="insights_empty_message">Patterns and predictions will appear here once there is data to learn from.</string>
+    <string name="insights_empty_message">Once you log a few days, a summary of what you logged will appear here. It only describes your own entries.</string>
+    <string name="insights_note">Based only on what you logged. Not medical advice.</string>
+
+    <string name="insights_cycles_heading">Cycle length</string>
+    <string name="insights_cycles_need_more">Cycle length needs at least two complete cycles, which means three logged period starts. Keep logging and it will appear here.</string>
+    <string name="insights_periods_heading">Period length</string>
+    <string name="insights_periods_none">No finished period yet. A period counts once it has ended.</string>
+    <string name="insights_periods_caption">Finished periods, oldest first.</string>
+    <string name="insights_bars_caption">Your last %1$d cycles, oldest first.</string>
+    <string name="insights_range">Shortest %1$d, longest %2$d</string>
+    <string name="insights_cycle_n">Cycle %1$d</string>
+    <string name="insights_period_n">Period %1$d</string>
+    <plurals name="insights_average_days">
+        <item quantity="one">%1$d day on average</item>
+        <item quantity="other">%1$d days on average</item>
+    </plurals>
+    <plurals name="insights_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+
+    <string name="insights_symptoms_heading">Symptoms you logged most</string>
+    <string name="insights_symptoms_none">No symptoms logged in the last 90 days.</string>
+    <string name="insights_moods_heading">Moods you logged most</string>
+    <string name="insights_moods_none">No moods logged in the last 90 days.</string>
+    <plurals name="insights_tags_caption">
+        <item quantity="one">Days logged in the last %1$d day.</item>
+        <item quantity="other">Days logged in the last %1$d days.</item>
+    </plurals>
+
+    <string name="insights_coverage_heading">Logging</string>
+    <string name="insights_coverage_value">%1$d of the last %2$d days logged</string>
+    <string name="insights_coverage_hint">The more days you log, the more complete these numbers are.</string>
+
+    <string name="insights_symptom_cramps">Cramps</string>
+    <string name="insights_symptom_headache">Headache</string>
+    <string name="insights_symptom_back_pain">Back pain</string>
+    <string name="insights_symptom_bloating">Bloating</string>
+    <string name="insights_symptom_breast_tenderness">Breast tenderness</string>
+    <string name="insights_symptom_fatigue">Fatigue</string>
+    <string name="insights_symptom_nausea">Nausea</string>
+    <string name="insights_symptom_acne">Acne</string>
+    <string name="insights_symptom_cravings">Cravings</string>
+    <string name="insights_symptom_insomnia">Insomnia</string>
+    <string name="insights_mood_happy">Happy</string>
+    <string name="insights_mood_calm">Calm</string>
+    <string name="insights_mood_energetic">Energetic</string>
+    <string name="insights_mood_anxious">Anxious</string>
+    <string name="insights_mood_irritable">Irritable</string>
+    <string name="insights_mood_sad">Sad</string>
+    <string name="insights_mood_low">Low</string>
+    <string name="insights_mood_emotional">Emotional</string>
 </resources>
