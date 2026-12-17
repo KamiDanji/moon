@@ -25,5 +25,5 @@ fun SettingsDestination(container: AppContainer) {
         container.settingsAuthorizer = context.findFragmentActivity()?.let { BiometricPromptAuthorizer(it, title, subtitle, cancel) }
         onDispose { container.settingsAuthorizer = null }
     }
-    SettingsRoute(container.securitySettings)
+    SettingsRoute(container.securitySettings, container.appUpdates)
 }

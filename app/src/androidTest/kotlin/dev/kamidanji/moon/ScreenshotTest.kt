@@ -31,7 +31,8 @@ import org.junit.Test
  */
 class ScreenshotTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
-    private val env = TestContainer()
+    private val fakeUpdates = FakeAppUpdates()
+    private val env = TestContainer(fakeUpdates)
     private val out = File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null), "screenshots")
 
     @After fun cleanUp() = env.cleanUp()
@@ -124,6 +125,16 @@ class ScreenshotTest {
         compose.onNodeWithTag("nav_settings").performClick()
         compose.waitForTag("settings_biometric")
         next("settings")
+        fun updatesShot(name: String, state: dev.kamidanji.moon.core.common.UpdateState) {
+            fakeUpdates.stateFlow.value = state
+            compose.waitForIdle()
+            compose.onNodeWithTag("updates_card").performScrollTo()
+            next(name)
+        }
+        updatesShot("settings-updates-available", dev.kamidanji.moon.core.common.UpdateState.Available(fakeUpdates.update))
+        updatesShot("settings-updates-downloading", dev.kamidanji.moon.core.common.UpdateState.Downloading(fakeUpdates.update, 7_150_000))
+        updatesShot("settings-updates-ready", dev.kamidanji.moon.core.common.UpdateState.Ready(fakeUpdates.update))
+        updatesShot("settings-updates-failed", dev.kamidanji.moon.core.common.UpdateState.Failed(dev.kamidanji.moon.core.common.UpdateError.Network))
 
         env.container.keyManager.lock()
         compose.waitForText("Moon is locked")

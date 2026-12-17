@@ -23,6 +23,7 @@ include(":core:designsystem")
 include(":core:database")
 include(":core:security")
 include(":core:notifications")
+include(":core:updater")
 
 include(":domain")
 include(":data")

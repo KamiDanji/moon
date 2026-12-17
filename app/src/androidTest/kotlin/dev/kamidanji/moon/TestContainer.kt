@@ -19,7 +19,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 
 /** A real [AppContainer] over an isolated key set and files, so UI tests never touch Moon's real keys. */
-class TestContainer {
+class TestContainer(private val appUpdates: dev.kamidanji.moon.core.common.AppUpdates? = null) {
     val context: Context = ApplicationProvider.getApplicationContext()
     val id = "uitest.${System.nanoTime()}"
     private val storeDir = File(context.noBackupFilesDir, "moon-security-$id")
@@ -32,7 +32,7 @@ class TestContainer {
 
     private fun start(): AppContainer = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default).also(scopes::add)
-        AppContainer(context, config, dbName, scope).also { it.initialize() }
+        AppContainer(context, config, dbName, scope, appUpdates).also { it.initialize() }
     }
 
     /** A new "process" over the same files. */

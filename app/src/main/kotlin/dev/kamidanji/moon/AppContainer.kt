@@ -8,6 +8,7 @@ import dev.kamidanji.moon.domain.cycle.CycleUseCases
 import dev.kamidanji.moon.core.security.AppLockState
 import dev.kamidanji.moon.core.security.AutoLockController
 import dev.kamidanji.moon.core.security.AutoLockSettings
+import dev.kamidanji.moon.core.common.AppUpdates
 import dev.kamidanji.moon.core.common.SecuritySettings
 import dev.kamidanji.moon.core.security.BiometricAuthorizer
 import dev.kamidanji.moon.core.security.DatabaseKeyManager
@@ -16,6 +17,14 @@ import dev.kamidanji.moon.core.security.InMemoryAppLockState
 import dev.kamidanji.moon.core.security.SecurityConfig
 import dev.kamidanji.moon.core.security.SecurityState
 import dev.kamidanji.moon.core.security.createDatabaseKeyManager
+import dev.kamidanji.moon.core.updater.UpdateHttpClient
+import dev.kamidanji.moon.core.updater.UpdateManager
+import dev.kamidanji.moon.core.updater.UpdateSource
+import dev.kamidanji.moon.update.AndroidPackageInspector
+import dev.kamidanji.moon.update.InstallEvents
+import dev.kamidanji.moon.update.ManagerAppUpdates
+import dev.kamidanji.moon.update.PackageInstallerApkInstaller
+import java.io.File
 import dev.kamidanji.moon.core.security.elapsedRealtimeMillis
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -50,6 +59,7 @@ class AppContainer(
     private val securityConfig: SecurityConfig = SecurityConfig(),
     private val databaseName: String = MoonDatabase.NAME,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val appUpdatesOverride: AppUpdates? = null,
 ) {
     val lockState: AppLockState = InMemoryAppLockState()
     val autoLockSettings = AutoLockSettings(context, securityConfig)
@@ -76,6 +86,18 @@ class AppContainer(
      * while it is on screen (so no Activity is retained).
      */
     @Volatile var settingsAuthorizer: BiometricAuthorizer? = null
+
+    /** Update check/download. Independent of the lock state and of the database: it never touches cycle data. */
+    val updateManager: UpdateManager by lazy {
+        UpdateManager(UpdateHttpClient(), UpdateSource.Moon, AndroidPackageInspector(context), File(context.cacheDir, "updates"))
+    }
+
+    val apkInstaller: PackageInstallerApkInstaller by lazy { PackageInstallerApkInstaller(context) }
+
+    /** What Settings uses for updates. Tests may supply their own through [appUpdatesOverride]. */
+    val appUpdates: AppUpdates by lazy {
+        appUpdatesOverride ?: ManagerAppUpdates(updateManager, apkInstaller, AndroidPackageInspector(context), InstallEvents.last, scope)
+    }
 
     /** The security preferences Settings may use. Available once [initialize] has completed. */
     val securitySettings: SecuritySettings by lazy {

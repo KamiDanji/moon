@@ -1,7 +1,8 @@
 # Moon architecture
 
 Moon is a private, local-first Android app. Clean Architecture + MVVM, Kotlin, Jetpack Compose,
-Material 3 Expressive. No network access, no analytics, no cloud.
+Material 3 Expressive. No analytics, no cloud, no account. The only network use is an opt-in update check
+(see [Updates](#updates)).
 
 ## Toolchain
 
@@ -20,6 +21,7 @@ Gradle JDK in Android Studio). No machine-specific paths are committed.
 | `:core:database` | Android + Room/KSP | `MoonDatabase`, entities, DAOs, migrations, `MoonDatabaseFactory` (the only place a database is created, always through SQLCipher). |
 | `:core:security` | Android | PIN, biometric (BiometricPrompt), Keystore-backed key management, app lock state. Interfaces today. |
 | `:core:notifications` | Android | Notification channels and (later) reminder scheduling. |
+| `:core:updater` | Kotlin/JVM | The only module that may use the network: GitHub release check, hardened HTTPS client, download, checksum and package verification. Pure logic, unit-tested without a device. |
 | `:domain` | Kotlin/JVM | Business models, repository interfaces, prediction interfaces. No Android, no Room. |
 | `:data` | Android | Implements domain repositories on top of `:core:database`. |
 | `:feature:home`, `calendar`, `logging`, `insights`, `settings` | Android + Compose | One screen and ViewModel each. Depend only on `:domain`, `:core:common` and `:core:designsystem`. |
@@ -34,6 +36,7 @@ domain ──► core:common
 core:database ──► core:common
 core:security ──► core:common
 core:notifications ──► core:common
+core:updater ──► (nothing internal)
 core:designsystem, core:common ──► (nothing internal)
 ```
 
@@ -77,13 +80,20 @@ do not know about each other: the database only sees the `DatabaseKeyProvider` i
 - Destructive migration is never enabled. Each schema bump needs an explicit `Migration`.
 - The database key is a random 256-bit value, never derived from a PIN. Key protection, unlock paths,
   throttling and the threat model are in [SECURITY.md](SECURITY.md).
+- `verifyNetworkConfinement`: rejects network APIs (`java.net`, OkHttp, WebView, DownloadManager, …) and `http://`
+  literals anywhere outside `:core:updater`; rejects permissions in library manifests; allows only the permissions on
+  an explicit list in the root `build.gradle.kts`; rejects a missing `networkSecurityConfig`, cleartext traffic, user-added
+  CAs and domain overrides.
+- `verifyNoSensitiveLogging` also covers `:core:updater` and the app's `update` package.
 - Encryption is considered **unverified** until the instrumented test
   `EncryptedDatabaseTest` has run on a device or emulator and passed.
 
 ## Backup and network
 
-- No `INTERNET` permission. `allowBackup=false`, plus `data_extraction_rules.xml` and
-  `backup_rules.xml` excluding every domain.
+- `allowBackup=false`, plus `data_extraction_rules.xml` and `backup_rules.xml` excluding every domain.
+- The app declares `INTERNET` and `REQUEST_INSTALL_PACKAGES` solely for the opt-in updater. Nothing else may touch
+  the network (enforced by `verifyNetworkConfinement`). `network_security_config.xml` forbids cleartext traffic and
+  trusts only the system CAs.
 
 ## UI structure
 
@@ -100,11 +110,36 @@ do not know about each other: the database only sees the `DatabaseKeyProvider` i
 - Features reach cycle data only through `CycleUseCases` (domain) and security preferences only through
   `SecuritySettings` (`:core:common`, implemented in `:core:security`). Settings can change the biometric opt-in and
   the auto-lock delay; it has no operation that touches the PIN, locks, unlocks or erases.
+- Settings reaches updates only through `AppUpdates` (`:core:common`, implemented by `ManagerAppUpdates` in `:app`). It
+  cannot see the network, files or the installer. Every step (check, download, install) starts from a button press.
 - Navigation: Home and Calendar open the Logging tab, optionally for a given date (`logging?date=YYYY-MM-DD`).
+
+## Updates
+
+Moon can update itself from GitHub Releases, only when the user asks.
+
+```
+Settings (UpdatesCard, UpdatesViewModel)          feature:settings   sees only AppUpdates
+   └─ AppUpdates                                   core:common        interface + state types
+        └─ ManagerAppUpdates                       app                one step at a time; maps results to UI state
+             ├─ UpdateManager (UpdateService)      core:updater       check, download, verify; deletes on any failure
+             │    ├─ UpdateHttpClient              core:updater       HTTPS, host allow-list, manual redirects, size caps
+             │    └─ ReleaseParser / PackageVerifier / Sha256 / AppVersion   pure, unit-tested
+             ├─ AndroidPackageInspector            app                reads version + signing certificates via PackageManager
+             └─ PackageInstallerApkInstaller       app                PackageInstaller session; system shows the confirmation
+```
+
+Flow: *check* (one GET of `releases/latest`) → *download* (checksum file, then the APK streamed to a `.part` file in the
+app cache while hashed) → verify (SHA-256, then package name, version and signing certificate against the installed app)
+→ *install* (hand-off to the system installer, which asks the user). Release format and procedure: `docs/RELEASING.md`.
+The trust model is in `docs/SECURITY.md`.
+
+The updater never touches the database or any cycle data, works the same whether the app was just unlocked or not, and has
+no background work: there is no scheduled check and no service.
 
 ## Release build
 
 The `release` build type is deliberately unconfigured: no signing configuration and no credentials in the repository,
 and no shrinking yet (R8 rules for Room and SQLCipher must be written and tested on a device first).
 `./gradlew assembleRelease` produces `app-release-unsigned.apk`, which cannot be installed until it is signed outside
-the repository. Release builds are not debuggable and, like debug builds, have no `INTERNET` permission.
+the repository. Release builds are not debuggable. How to sign and publish one: `docs/RELEASING.md`.

@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.android.library) apply false
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.kotlin.compose) apply false
+    alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.ksp) apply false
 }
 
@@ -18,6 +19,7 @@ val allowedDependencies: Map<String, Set<String>> = mapOf(
     ":core:database" to setOf(":core:common"),
     ":core:security" to setOf(":core:common"),
     ":core:notifications" to setOf(":core:common"),
+    ":core:updater" to emptySet(),
     ":domain" to setOf(":core:common"),
     ":data" to setOf(":domain", ":core:common", ":core:database"),
     ":feature:home" to setOf(":domain", ":core:common", ":core:designsystem"),
@@ -26,14 +28,14 @@ val allowedDependencies: Map<String, Set<String>> = mapOf(
     ":feature:insights" to setOf(":domain", ":core:common", ":core:designsystem"),
     ":feature:settings" to setOf(":domain", ":core:common", ":core:designsystem"),
     ":app" to setOf(
-        ":core:common", ":core:designsystem", ":core:database", ":core:security", ":core:notifications",
+        ":core:common", ":core:designsystem", ":core:database", ":core:security", ":core:notifications", ":core:updater",
         ":domain", ":data",
         ":feature:home", ":feature:calendar", ":feature:logging", ":feature:insights", ":feature:settings",
     ),
 )
 
 /** Modules that must stay pure Kotlin/JVM (no Android plugin, no android.* imports). */
-val pureJvmModules = setOf(":core:common", ":domain")
+val pureJvmModules = setOf(":core:common", ":domain", ":core:updater")
 
 val projectDependencyRegex = Regex("""project\(\s*"(:[^"]+)"\s*\)""")
 
@@ -154,9 +156,9 @@ tasks.register("verifyNoPlaintextDatabase") {
 
 tasks.register("verifyNoSensitiveLogging") {
     group = "verification"
-    description = "Fails if security/database production code logs or prints anything."
+    description = "Fails if security/database/updater production code logs or prints anything."
     val sources = fileTree(rootDir) {
-        include("core/security/src/main/**/*.kt", "core/database/src/main/**/*.kt")
+        include("core/security/src/main/**/*.kt", "core/database/src/main/**/*.kt", "core/updater/src/main/**/*.kt", "app/src/main/kotlin/**/update/*.kt")
     }
     doLast {
         val banned = Regex("""android\.util\.Log|\bLog\.[a-z]+\(|\bprintln\(|\bprint\(|printStackTrace|\bTimber\b|System\.(out|err)""")
@@ -168,11 +170,63 @@ tasks.register("verifyNoSensitiveLogging") {
         if (problems.isNotEmpty()) {
             throw GradleException("Logging in sensitive modules:\n" + problems.joinToString("\n") { " - $it" })
         }
-        println("No logging in core:security or core:database production code.")
+        println("No logging in core:security, core:database or update production code.")
+    }
+}
+
+/** Permissions the app may declare. Anything else fails the build; adding one is a deliberate, reviewed change. */
+val allowedPermissions = setOf(
+    "android.permission.USE_BIOMETRIC",
+    "android.permission.USE_FINGERPRINT",
+    "android.permission.INTERNET", // opt-in update check only (core:updater)
+    "android.permission.REQUEST_INSTALL_PACKAGES", // hand a verified update to the system installer
+)
+
+tasks.register("verifyNetworkConfinement") {
+    group = "verification"
+    description = "Fails if anything other than :core:updater can use the network, or if the manifest/network config is loosened."
+    val sources = fileTree(rootDir) {
+        include("**/src/main/**/*.kt", "**/src/main/**/*.java")
+        exclude("**/build/**", "core/updater/src/main/**")
+    }
+    val updaterSources = fileTree(rootDir) { include("core/updater/src/main/**/*.kt"); exclude("**/build/**") }
+    val manifests = fileTree(rootDir) { include("**/src/main/AndroidManifest.xml"); exclude("**/build/**") }
+    doLast {
+        val problems = mutableListOf<String>()
+        val networkApis = Regex("""\bjava\.net\.|\bjavax\.net\.|HttpURLConnection|URLConnection|okhttp3?|android\.net\.http|\bServerSocket\b|\bSocket\b|\bWebView\b|\bDownloadManager\b|\bConnectivityManager\b""")
+        sources.forEach { f ->
+            f.readLines().withIndex()
+                .filter { (_, l) -> !l.trimStart().startsWith("//") && !l.trimStart().startsWith("*") && networkApis.containsMatchIn(l) }
+                .forEach { (i, _) -> problems += "${f.relativeTo(rootDir)}:${i + 1} uses a network API outside :core:updater" }
+        }
+        (sources + updaterSources).forEach { f ->
+            if (f.readLines().any { !it.trimStart().startsWith("//") && !it.trimStart().startsWith("*") && it.contains("\"http://") }) {
+                problems += "${f.relativeTo(rootDir)} contains a cleartext http:// URL"
+            }
+        }
+        manifests.forEach { m ->
+            val isApp = m.relativeTo(rootDir).invariantSeparatorsPath == "app/src/main/AndroidManifest.xml"
+            val declared = Regex("""<uses-permission[^>]*android:name="([^"]+)"""").findAll(m.readText()).map { it.groupValues[1] }.toList()
+            if (!isApp && declared.isNotEmpty()) problems += "${m.relativeTo(rootDir)} declares permissions: library modules must not"
+            if (isApp) {
+                (declared - allowedPermissions).forEach { problems += "app manifest declares non-allow-listed permission $it" }
+                if ("android:networkSecurityConfig" !in m.readText()) problems += "app manifest does not set a networkSecurityConfig"
+                if (Regex("""usesCleartextTraffic\s*=\s*"true"""").containsMatchIn(m.readText())) problems += "app manifest enables cleartext traffic"
+            }
+        }
+        val config = file("app/src/main/res/xml/network_security_config.xml")
+        if (!config.isFile) problems += "network_security_config.xml is missing" else {
+            val text = config.readText()
+            if (Regex("""cleartextTrafficPermitted\s*=\s*"true"""").containsMatchIn(text)) problems += "network_security_config allows cleartext traffic"
+            if (Regex("""src\s*=\s*"user"""").containsMatchIn(text)) problems += "network_security_config trusts user-installed CAs"
+            if (Regex("""<domain-config""").containsMatchIn(text)) problems += "network_security_config adds domain overrides (review required)"
+        }
+        if (problems.isNotEmpty()) throw GradleException("Network confinement violations:\n" + problems.joinToString("\n") { " - $it" })
+        println("Network confined to :core:updater; permissions match the allow-list.")
     }
 }
 
 tasks.register("check") {
     group = "verification"
-    dependsOn("verifyModuleBoundaries", "verifyNoPlaintextDatabase", "verifyNoSensitiveLogging")
+    dependsOn("verifyModuleBoundaries", "verifyNoPlaintextDatabase", "verifyNoSensitiveLogging", "verifyNetworkConfinement")
 }

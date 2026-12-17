@@ -1,8 +1,9 @@
 # Moon security
 
 Moon is a private, local-first app. One person records another person's cycle data on one device.
-There is no account, no server, no `INTERNET` permission, no analytics and no backup (`allowBackup=false`,
-all extraction domains excluded). The security goal is: **if someone gets the phone or a copy of the app's
+There is no account, no server of ours, no analytics and no backup (`allowBackup=false`,
+all extraction domains excluded). The app holds the `INTERNET` permission for one purpose only: the opt-in update
+check described under [Updates](#updates), which sends no user data. The security goal is: **if someone gets the phone or a copy of the app's
 files, they cannot read the data without the PIN or an enrolled biometric.**
 
 ## What is protected, and how
@@ -52,6 +53,7 @@ copy; the PIN, the database key and the encryption are untouched. Settings canno
 - Copying the app's files off the device (adb backup, file extraction, forensic image of data without the Keystore): the database key is only available wrapped by Keystore keys that do not leave the device; the PIN verifier is peppered by a Keystore key.
 - Casual access to an unlocked phone: auto-lock, `FLAG_SECURE`, and throttled PIN entry.
 - Shoulder-surfers and screenshots: `FLAG_SECURE`.
+- A tampered or substituted update (network attacker, corrupted download, wrong or malicious APK): see [Updates](#updates).
 
 **Out of scope (not defended, stated plainly):**
 - **A rooted or compromised device, or an attacker running code as the app.** App-level authentication can be bypassed by hooking the app (for example skipping the PIN check or reading the key from memory while unlocked). Android Keystore protects key material from extraction, but not from being *used* by code running inside the app's process.
@@ -61,7 +63,48 @@ copy; the PIN, the database key and the encryption are untouched. Settings canno
 - **Notes are typed with the system keyboard.** Moon turns autocorrect off for the note field but cannot stop a
   keyboard app from keeping personalised suggestions. The PIN never goes through the keyboard (Moon's own keypad).
 - **Biometric weakness:** anyone who can pass the phone's strong-biometric check (for example by holding the phone to the owner's finger) can unlock Moon and set a new PIN. That is the intended recovery path.
+- **A compromised release-signing key or GitHub account.** Whoever holds the signing key can ship an update the app will accept. The checksum is published next to the APK on the same GitHub release, so it guards against corruption, not against someone who controls the release. Protect the key (see `docs/RELEASING.md`).
+- **A lost release-signing key.** Android refuses an update signed by a different key, and so does Moon. Users would have to uninstall and reinstall, which erases their data (there is no backup by design).
 - **Hardware backing.** Keystore keys use StrongBox when the device has it, otherwise the TEE, otherwise software. Moon reads the level Android reports; it does not assume hardware.
+
+## Updates
+
+The update check is the only network use. It exists in `:core:updater` and nowhere else (`verifyNetworkConfinement`).
+
+**What it sends.** One HTTPS GET to `api.github.com` for the latest release, and GETs for the release's asset files. No
+cookies, no tokens, no identifiers: only a fixed `User-Agent: Moon-Updater`. Nothing from the user's data is ever sent,
+and the updater has no access to the database. GitHub necessarily sees the phone's IP address.
+
+**When.** Only after the user presses a button (check, download, install). No schedule, no background service, nothing
+at app start.
+
+**Transport.** HTTPS only, default port, no credentials in URLs, system CAs only (no user-added CAs, no cleartext, no
+certificate pinning: pinning would lock everyone out when GitHub rotates certificates). Every URL, including every
+redirect hop, must be on an exact-match host allow-list (`api.github.com`, `github.com`,
+`release-assets.githubusercontent.com`, `objects.githubusercontent.com`). Redirects are followed manually, at most 5.
+
+**Release format.** The tag must be exactly `vX.Y.Z`; drafts and pre-releases are ignored; the release must contain exactly
+`moon-X.Y.Z.apk` and `moon-X.Y.Z.apk.sha256`, and their download URLs must equal the URL the app builds itself from the
+tag. Sizes are capped (APK 150 MB, checksum 1 KB, API response 1 MB) by header and by counting the bytes actually read.
+Release notes are shown as plain text with control characters removed.
+
+**Verification before anything is offered for install**, in this order, deleting the file on any failure:
+1. SHA-256 of the downloaded bytes equals the published checksum (the checksum file must name this APK, if it names a file).
+2. The APK's package name equals the installed app's.
+3. The APK's version equals the advertised release version, and is strictly newer than the installed one by both
+   `versionName` and `versionCode` (no downgrades).
+4. The APK's signing certificates are exactly the installed app's signing certificates (and non-empty).
+
+**Install.** The verified file is streamed into a `PackageInstaller` session while being hashed again; the session is
+committed only if the hash still matches. Android then shows its own confirmation, and "install unknown apps" must have
+been allowed for Moon by the user. The receiver for the result is not exported. Moon never installs silently.
+
+**What each safeguard is for.** The signing-certificate match (checked by Moon, and again by Android) is what stops a
+forged update. The checksum catches corrupted or truncated downloads but, being hosted next to the APK, does not stop
+someone who controls the release. HTTPS and the host allow-list stop network attackers.
+
+**Consequence for key management.** Updates only work between builds signed with the same key. A phone running a
+debug-signed build cannot update to a release-signed one: Moon rejects it (and so would Android). See `docs/RELEASING.md`.
 
 ## What has been verified, and where
 
@@ -72,8 +115,9 @@ evidence of hardware-backed protection.
 - Key manager, throttle, codecs, PIN verifier, lock lifecycle: unit and instrumented tests, with deliberate-breakage checks for the critical lines.
 - Biometrics: scripted-authorizer tests for every failure path, plus real BiometricPrompt runs with an emulated fingerprint (right finger, wrong finger and Back, and invalidation after enrolling another fingerprint) driven by `scripts/biometric-emulator-test.sh`. Those host-driven tests are reported as *skipped* in a plain `connectedAndroidTest` run.
 - `FLAG_SECURE`: `WindowSecurityTest`.
+- Updater: release parsing, version rules, checksum parsing, package verification, the HTTP client (host allow-list, redirects, size caps, cancellation) and the download/verify manager are covered by JVM tests with scripted connections (no sockets) and deliberate-breakage checks. `UpdateAndroidTest` reads versions and signing certificates from a real APK on the emulator and drives a real `PackageInstaller` session up to the system confirmation (then cancels). `verifyNetworkConfinement` was checked by injecting violations. The client was also run against live GitHub for the release API, a redirected asset download and a refused wrong size.
 
-**Not verified:** behaviour on any physical device (hardware-backed or StrongBox keys, real fingerprint/face hardware, real PBKDF2 timing and its calibration scale-up); the process-lifecycle observer driving auto-lock end to end (needs UI); a real process kill (simulated with a second container over the same files).
+**Not verified:** a real update installed end to end from a signed GitHub release (needs a published, signed release); behaviour on any physical device (hardware-backed or StrongBox keys, real fingerprint/face hardware, real PBKDF2 timing and its calibration scale-up); the process-lifecycle observer driving auto-lock end to end (needs UI); a real process kill (simulated with a second container over the same files).
 
 ### Checking a physical device
 

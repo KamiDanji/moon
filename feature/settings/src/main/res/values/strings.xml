@@ -18,11 +18,40 @@
     <string name="settings_autolock_one_minute">After 1 minute</string>
 
     <string name="settings_privacy_heading">Privacy</string>
-    <string name="settings_privacy_message">Everything you log stays on this phone, encrypted. Moon has no internet access, no account and no analytics.</string>
+    <string name="settings_privacy_message">Everything you log stays on this phone, encrypted. Moon has no account and no analytics. Its only network use is the update check you start yourself, and it never sends your data.</string>
 
     <string name="settings_message_biometric_cancelled">Biometric unlock was not turned on.</string>
     <string name="settings_message_biometric_locked_out">Too many attempts. Android has paused biometrics for now. Use your PIN, or try again later.</string>
     <string name="settings_message_biometric_failed">Couldn\'t turn on biometric unlock. It is still off, and your PIN works as before.</string>
     <string name="settings_message_autolock_not_saved">Couldn\'t save that choice. The previous setting is still in effect.</string>
     <string name="settings_message_dismiss">Dismiss</string>
+
+    <string name="updates_heading">App updates</string>
+    <string name="updates_version">Version %1$s</string>
+    <string name="updates_privacy_note">Moon contacts GitHub only when you press a button here. Nothing you logged is ever sent.</string>
+    <string name="updates_check">Check for updates</string>
+    <string name="updates_check_again">Check again</string>
+    <string name="updates_checking">Checking for updates…</string>
+    <string name="updates_up_to_date">You\'re up to date.</string>
+    <string name="updates_available">Version %1$s is available (%2$s).</string>
+    <string name="updates_notes_heading">What\'s new</string>
+    <string name="updates_download">Download update</string>
+    <string name="updates_retry_download">Try the download again</string>
+    <string name="updates_downloading">Downloading… %1$d%%</string>
+    <string name="updates_cancel">Cancel</string>
+    <string name="updates_ready">Version %1$s is downloaded and verified.</string>
+    <string name="updates_ready_hint">Android will ask you to confirm before anything is replaced. Your logs stay on this phone.</string>
+    <string name="updates_install">Install update</string>
+    <string name="updates_waiting_installer">Waiting for Android to confirm the install of version %1$s…</string>
+    <string name="updates_permission_needed">Android needs your permission before Moon can install updates. Allow it in the next screen, then come back and press Install again.</string>
+    <string name="updates_open_settings">Open Android settings</string>
+    <string name="updates_error_network">Couldn\'t reach GitHub. Check your connection and try again.</string>
+    <string name="updates_error_rate_limited">GitHub is limiting requests right now. Try again in a little while.</string>
+    <string name="updates_error_server">GitHub had a problem answering. Try again later.</string>
+    <string name="updates_error_invalid_release">The latest release isn\'t in the format Moon expects, so it was ignored.</string>
+    <string name="updates_error_version_unreadable">Moon can\'t read its own version number, so it can\'t compare versions.</string>
+    <string name="updates_error_storage">Not enough free space to download the update.</string>
+    <string name="updates_error_download_corrupt">The download didn\'t pass its safety check and was deleted. Nothing was installed.</string>
+    <string name="updates_error_package_rejected">The downloaded file isn\'t a valid update for this app (wrong version or signature) and was deleted. Nothing was installed.</string>
+    <string name="updates_error_install_failed">The update couldn\'t be installed. Nothing was changed.</string>
 </resources>

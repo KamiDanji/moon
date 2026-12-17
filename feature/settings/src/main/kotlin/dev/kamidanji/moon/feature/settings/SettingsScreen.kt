@@ -27,6 +27,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.kamidanji.moon.core.common.AppUpdates
 import dev.kamidanji.moon.core.common.AutoLockOption
 import dev.kamidanji.moon.core.common.BiometricSupport
 import dev.kamidanji.moon.core.common.SecuritySettings
@@ -37,15 +38,25 @@ import dev.kamidanji.moon.core.designsystem.MoonSpacing
 
 /** Entry point used by the app's navigation: connects the screen to its ViewModel. */
 @Composable
-fun SettingsRoute(settings: SecuritySettings) {
+fun SettingsRoute(settings: SecuritySettings, updates: AppUpdates) {
     val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(settings))
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { settingsViewModel.refresh() }
     val state by settingsViewModel.uiState.collectAsStateWithLifecycle()
+    val updatesViewModel: UpdatesViewModel = viewModel(factory = UpdatesViewModel.factory(updates))
+    val updatesState by updatesViewModel.uiState.collectAsStateWithLifecycle()
     SettingsScreen(
         state = state,
         onBiometricChange = { enable -> if (enable) settingsViewModel.enableBiometric() else settingsViewModel.disableBiometric() },
         onAutoLock = settingsViewModel::setAutoLock,
         onDismissMessage = settingsViewModel::dismissMessage,
+        updates = updatesState,
+        updateActions = UpdateActions(
+            onCheck = updatesViewModel::check,
+            onDownload = updatesViewModel::download,
+            onInstall = updatesViewModel::install,
+            onCancel = updatesViewModel::cancel,
+            onPermissionPromptShown = updatesViewModel::permissionPromptShown,
+        ),
     )
 }
 
@@ -55,6 +66,8 @@ fun SettingsScreen(
     onBiometricChange: (Boolean) -> Unit,
     onAutoLock: (AutoLockOption) -> Unit,
     onDismissMessage: () -> Unit,
+    updates: UpdatesUiState,
+    updateActions: UpdateActions,
 ) {
     MoonScreen(title = stringResource(R.string.settings_title)) {
         if (!state.loaded) {
@@ -76,6 +89,7 @@ fun SettingsScreen(
                     }
                 }
             }
+            UpdatesCard(updates, updateActions)
             MoonCard {
                 MoonSectionHeader(stringResource(R.string.settings_privacy_heading))
                 Text(stringResource(R.string.settings_privacy_message), style = MaterialTheme.typography.bodyLarge)
