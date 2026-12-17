@@ -44,6 +44,14 @@ keytool -genkeypair -v -keystore moon-release.jks -alias moon-release \
 - The repository deliberately has no `signingConfig`. Signing is done by hand on the finished APK (below), so the
   Gradle build never sees the key.
 
+### Key in use
+
+Moon releases are signed with the existing UniversalCast release key (PKCS12, alias `universalcast`, 2048-bit RSA, valid until
+9 Aug 2029). Its certificate SHA-256 is `31:80:04:3A:D5:96:AE:47:07:32:2F:71:C3:AD:1E:01:D2:EB:B8:29:E8:95:32:91:6E:98:F3:D3:32:EC:BB:AE`;
+every Moon release must verify with exactly this fingerprint. Use that alias wherever this page says `moon-release`. The key is shared
+with another app, so a leak would compromise both. The certificate expires in 2029: Android still installs over an expired
+certificate, but plan a move to a longer-lived key before then. Keep the key and its passwords out of the repository.
+
 ### The first signed release and existing installs
 
 Builds installed from Android Studio or `installDebug` are signed with a *debug* key. Moon will not update a debug-signed

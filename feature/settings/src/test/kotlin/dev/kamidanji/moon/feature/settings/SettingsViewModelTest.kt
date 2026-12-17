@@ -2,6 +2,7 @@ package dev.kamidanji.moon.feature.settings
 
 import dev.kamidanji.moon.core.common.AutoLockOption
 import dev.kamidanji.moon.core.common.BiometricSupport
+import dev.kamidanji.moon.core.common.ChangePinResult
 import dev.kamidanji.moon.core.common.EnableBiometricResult
 import dev.kamidanji.moon.core.common.SecuritySettings
 import dev.kamidanji.moon.core.common.SecuritySettingsState
@@ -41,6 +42,7 @@ class SettingsViewModelTest {
             return enableResult
         }
         override suspend fun disableBiometric() { _state.value = _state.value.copy(biometricEnabled = false) }
+        override suspend fun changePin(currentPin: CharArray, newPin: CharArray): ChangePinResult = error("not used by SettingsViewModel")
         override suspend fun setAutoLock(option: AutoLockOption): Boolean {
             if (saveWorks) _state.value = _state.value.copy(autoLock = option)
             return saveWorks

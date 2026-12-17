@@ -54,4 +54,37 @@
     <string name="updates_error_download_corrupt">The download didn\'t pass its safety check and was deleted. Nothing was installed.</string>
     <string name="updates_error_package_rejected">The downloaded file isn\'t a valid update for this app (wrong version or signature) and was deleted. Nothing was installed.</string>
     <string name="updates_error_install_failed">The update couldn\'t be installed. Nothing was changed.</string>
+
+    <!-- Change PIN -->
+    <string name="settings_changepin_title">PIN</string>
+    <string name="settings_changepin_description">Choose a new PIN. You will need your current PIN. Biometric unlock keeps working.</string>
+    <string name="settings_changepin_action">Change PIN</string>
+    <string name="settings_changepin_done">Your PIN was changed. Use the new PIN from now on.</string>
+    <string name="settings_changepin_done_dismiss">Dismiss</string>
+    <string name="changepin_title">Change PIN</string>
+    <string name="changepin_step_current">Enter your current PIN</string>
+    <string name="changepin_step_new">Choose a new PIN</string>
+    <string name="changepin_step_confirm">Enter the new PIN again</string>
+    <string name="changepin_hint_current">Moon needs your current PIN before it can change it.</string>
+    <string name="changepin_hint_new">6 to 12 digits. Avoid one repeated digit and straight runs like 123456.</string>
+    <string name="changepin_hint_confirm">Type the same new PIN once more to confirm it.</string>
+    <string name="changepin_digits_entered">%1$d digits entered</string>
+    <string name="changepin_digit">Digit %1$s</string>
+    <string name="changepin_delete">Delete last digit</string>
+    <string name="changepin_action_continue">Continue</string>
+    <string name="changepin_action_change">Change PIN</string>
+    <string name="changepin_action_back">Back</string>
+    <string name="changepin_action_cancel">Cancel</string>
+    <string name="changepin_msg_wrong_current">That is not your current PIN. %1$d more tries before a short wait.</string>
+    <string name="changepin_msg_wrong_current_final">That is not your current PIN. Wait before trying again.</string>
+    <string name="changepin_msg_locked_out">Too many attempts. Try again in %1$d s.</string>
+    <string name="changepin_msg_too_short">The PIN must be at least 6 digits.</string>
+    <string name="changepin_msg_too_long">The PIN can be at most 12 digits.</string>
+    <string name="changepin_msg_non_digit">The PIN can only contain digits.</string>
+    <string name="changepin_msg_identical">Use more than one different digit.</string>
+    <string name="changepin_msg_sequential">Avoid straight runs like 123456 or 654321.</string>
+    <string name="changepin_msg_same">The new PIN must be different from your current PIN.</string>
+    <string name="changepin_msg_mismatch">The two PINs did not match. Choose the new PIN again.</string>
+    <string name="changepin_msg_recovery">Moon\'s security records need repair, so the PIN cannot be changed here. Lock Moon and follow the steps on the lock screen.</string>
+    <string name="changepin_msg_failed">The PIN could not be changed. Nothing was changed. Please try again.</string>
 </resources>

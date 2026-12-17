@@ -8,8 +8,8 @@ package dev.kamidanji.moon.core.security.pure
  * - not a straight run of digits, ascending or descending by one, wrapping 9->0 (e.g. 123456, 654321, 890123)
  */
 internal object PinPolicy {
-    const val MIN_LENGTH = 6
-    const val MAX_LENGTH = 12
+    const val MIN_LENGTH = dev.kamidanji.moon.core.common.PinLimits.MIN_LENGTH
+    const val MAX_LENGTH = dev.kamidanji.moon.core.common.PinLimits.MAX_LENGTH
 
     enum class Violation { TooShort, TooLong, NonDigit, AllIdentical, Sequential }
 

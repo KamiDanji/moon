@@ -36,7 +36,23 @@ A `lock()` that arrives while an unlock is in flight wins.
 Settings can turn biometric unlock on or off and change the auto-lock delay, through the `SecuritySettings`
 interface. Turning biometrics on checks availability first, needs one successful biometric, and is re-checked
 afterwards (a bare success code is not trusted). Turning it off removes only the biometric key and its wrapped
-copy; the PIN, the database key and the encryption are untouched. Settings cannot change the PIN, lock, unlock or erase.
+copy; the PIN, the database key and the encryption are untouched. Settings cannot lock, unlock, erase or reset.
+
+### Changing the PIN
+
+Settings → Security → Change PIN. Three entries on Moon's own keypad: the current PIN, the new PIN, the new PIN again.
+
+- The current PIN is verified by the key manager under the normal throttle, so wrong guesses here count toward the same
+  lockouts as on the lock screen. It cannot be used to guess the PIN faster, and it needs the app to be unlocked already.
+- Only the PIN verifier is replaced (fresh salt, freshly calibrated iteration count). The database key, its wrapped copies
+  and biometric unlock are untouched, so the data stays readable and biometrics keep working.
+- The new PIN follows the PIN rules and must differ from the current one. Those two refusals cost no attempt. The PIN rules
+  live only in the key manager; the screen shows its reason and never re-implements the rules.
+- Digits are held in character arrays that are zeroed after the call returns, on cancel, on going back and when the screen
+  is left. Leaving the app or the Settings tab closes the flow and wipes what was typed. The UI state carries only the number
+  of digits. The page replaces the Settings list inside the same window, so `FLAG_SECURE` still applies (a dialog would be a
+  separate window without it).
+- A failed or refused change leaves the old PIN working. After a success the app stays unlocked.
 
 ## Forgotten PIN, lost keys, and reset
 
@@ -115,6 +131,7 @@ evidence of hardware-backed protection.
 - Key manager, throttle, codecs, PIN verifier, lock lifecycle: unit and instrumented tests, with deliberate-breakage checks for the critical lines.
 - Biometrics: scripted-authorizer tests for every failure path, plus real BiometricPrompt runs with an emulated fingerprint (right finger, wrong finger and Back, and invalidation after enrolling another fingerprint) driven by `scripts/biometric-emulator-test.sh`. Those host-driven tests are reported as *skipped* in a plain `connectedAndroidTest` run.
 - `FLAG_SECURE`: `WindowSecurityTest`.
+- Change PIN: key-manager tests for every result; settings-layer and ViewModel tests with deliberate-breakage checks (including that the arrays are zeroed after every kind of outcome and not touched while the call runs); `ChangePinUiTest` drives the real screen over a real encrypted database on the emulator: the old PIN stops working, the new one unlocks, data survives, wrong/weak/same/mismatched entries, a real lockout that disables the keypad, and backgrounding or switching tabs wiping the entry.
 - Updater: release parsing, version rules, checksum parsing, package verification, the HTTP client (host allow-list, redirects, size caps, cancellation) and the download/verify manager are covered by JVM tests with scripted connections (no sockets) and deliberate-breakage checks. `UpdateAndroidTest` reads versions and signing certificates from a real APK on the emulator and drives a real `PackageInstaller` session up to the system confirmation (then cancels). `verifyNetworkConfinement` was checked by injecting violations. The client was also run against live GitHub for the release API, a redirected asset download and a refused wrong size.
 
 **Not verified:** a real update installed end to end from a signed GitHub release (needs a published, signed release); behaviour on any physical device (hardware-backed or StrongBox keys, real fingerprint/face hardware, real PBKDF2 timing and its calibration scale-up); the process-lifecycle observer driving auto-lock end to end (needs UI); a real process kill (simulated with a second container over the same files).

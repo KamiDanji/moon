@@ -108,8 +108,8 @@ do not know about each other: the database only sees the `DatabaseKeyProvider` i
   zeroed after use, and the UI only receives the number of digits entered.
 
 - Features reach cycle data only through `CycleUseCases` (domain) and security preferences only through
-  `SecuritySettings` (`:core:common`, implemented in `:core:security`). Settings can change the biometric opt-in and
-  the auto-lock delay; it has no operation that touches the PIN, locks, unlocks or erases.
+  `SecuritySettings` (`:core:common`, implemented in `:core:security`). Settings can change the biometric opt-in,
+  the auto-lock delay and the PIN (only by proving the current PIN); it cannot lock, unlock, erase or reset.
 - Settings reaches updates only through `AppUpdates` (`:core:common`, implemented by `ManagerAppUpdates` in `:app`). It
   cannot see the network, files or the installer. Every step (check, download, install) starts from a button press.
 - Navigation: Home and Calendar open the Logging tab, optionally for a given date (`logging?date=YYYY-MM-DD`).

@@ -2,8 +2,10 @@ package dev.kamidanji.moon.core.security
 
 import dev.kamidanji.moon.core.common.AutoLockOption
 import dev.kamidanji.moon.core.common.BiometricSupport
+import dev.kamidanji.moon.core.common.ChangePinResult
 import dev.kamidanji.moon.core.common.DatabaseLockedException
 import dev.kamidanji.moon.core.common.EnableBiometricResult
+import dev.kamidanji.moon.core.common.NewPinProblem
 import java.io.IOException
 import javax.crypto.Cipher
 import kotlinx.coroutines.Dispatchers
@@ -24,13 +26,19 @@ class KeyManagerSecuritySettingsTest {
         var enableResult: BiometricEnableResult = BiometricEnableResult.Success
         /** When true, a "successful" enable does not actually leave biometrics enabled (a broken manager). */
         var enableSucceedsButNothingStored = false
+        var pinChangeResult: PinChangeResult = PinChangeResult.Success
+        var lastCurrent: String? = null
+        var lastNew: String? = null
 
         override val state: StateFlow<SecurityState> = MutableStateFlow(SecurityState.Unlocked)
         override fun getDatabaseKey(): ByteArray = throw DatabaseLockedException()
         override fun lock() { calls += "lock" }
         override suspend fun provision(pin: CharArray): ProvisionResult { calls += "provision"; return ProvisionResult.NotAvailable }
         override suspend fun unlockWithPin(pin: CharArray): UnlockResult { calls += "unlockWithPin"; return UnlockResult.Error }
-        override suspend fun changePin(currentPin: CharArray, newPin: CharArray): PinChangeResult { calls += "changePin"; return PinChangeResult.Error }
+        override suspend fun changePin(currentPin: CharArray, newPin: CharArray): PinChangeResult {
+            calls += "changePin"; lastCurrent = String(currentPin); lastNew = String(newPin)
+            return pinChangeResult
+        }
         override suspend fun eraseAndReset(): ResetResult { calls += "eraseAndReset"; return ResetResult.Failed }
         override suspend fun biometricStatus(): BiometricStatus =
             if (enabled) BiometricStatus.Enabled else BiometricStatus.NotEnabled(availability)
@@ -133,6 +141,56 @@ class KeyManagerSecuritySettingsTest {
         settings.refresh(); settings.enableBiometric(); settings.disableBiometric(); settings.setAutoLock(AutoLockOption.Immediately)
         val forbidden = setOf("provision", "unlockWithPin", "changePin", "eraseAndReset", "resetPin", "lock", "unlockWithBiometric")
         assertTrue("settings touched ${manager.calls}", manager.calls.none { it in forbidden })
+    }
+
+    @Test fun changingThePinPassesBothPinsAndOnlyCallsChangePin() = runBlocking<Unit> {
+        val result = settings.changePin("246810".toCharArray(), "135792".toCharArray())
+        assertEquals(ChangePinResult.Success, result)
+        assertEquals("246810", manager.lastCurrent); assertEquals("135792", manager.lastNew)
+        assertEquals(listOf("changePin"), manager.calls)
+    }
+
+    @Test fun everyKeyManagerPinResultMapsToItsOwnResult() = runBlocking<Unit> {
+        val cases = listOf(
+            PinChangeResult.Success to ChangePinResult.Success,
+            PinChangeResult.InvalidNewPin(PinProblem.TooShort) to ChangePinResult.InvalidNewPin(NewPinProblem.TooShort),
+            PinChangeResult.InvalidNewPin(PinProblem.TooLong) to ChangePinResult.InvalidNewPin(NewPinProblem.TooLong),
+            PinChangeResult.InvalidNewPin(PinProblem.NonDigit) to ChangePinResult.InvalidNewPin(NewPinProblem.NonDigit),
+            PinChangeResult.InvalidNewPin(PinProblem.AllIdentical) to ChangePinResult.InvalidNewPin(NewPinProblem.AllIdentical),
+            PinChangeResult.InvalidNewPin(PinProblem.Sequential) to ChangePinResult.InvalidNewPin(NewPinProblem.Sequential),
+            PinChangeResult.CurrentPinIncorrect(3) to ChangePinResult.WrongCurrentPin(3),
+            PinChangeResult.LockedOut(30_000) to ChangePinResult.LockedOut(30_000),
+            PinChangeResult.RecoveryRequired(RecoveryReason.KeysLost) to ChangePinResult.RecoveryRequired,
+            PinChangeResult.RecoveryRequired(RecoveryReason.DataCorrupt) to ChangePinResult.RecoveryRequired,
+            PinChangeResult.NotUnlocked to ChangePinResult.Failed,
+            PinChangeResult.Error to ChangePinResult.Failed,
+        )
+        for ((from, to) in cases) {
+            manager.pinChangeResult = from
+            assertEquals("for $from", to, settings.changePin("246810".toCharArray(), "135792".toCharArray()))
+        }
+    }
+
+    @Test fun theSamePinIsRefusedWithoutAskingTheKeyManagerOrCountingAnAttempt() = runBlocking<Unit> {
+        assertEquals(ChangePinResult.SameAsCurrent, settings.changePin("246810".toCharArray(), "246810".toCharArray()))
+        assertTrue("nothing may reach the manager: ${manager.calls}", manager.calls.isEmpty())
+    }
+
+    @Test fun anInvalidNewPinThatEqualsTheCurrentOneIsReportedAsInvalidNotAsTheSame() = runBlocking<Unit> {
+        manager.pinChangeResult = PinChangeResult.InvalidNewPin(PinProblem.AllIdentical)
+        assertEquals(
+            ChangePinResult.InvalidNewPin(NewPinProblem.AllIdentical),
+            settings.changePin("111111".toCharArray(), "111111".toCharArray()),
+        )
+    }
+
+    @Test fun changingThePinDoesNotTouchBiometricsOrAutoLock() = runBlocking<Unit> {
+        settings.enableBiometric(); stored = AutoLockTimeout.Immediately; settings.refresh()
+        manager.calls.clear()
+        settings.changePin("246810".toCharArray(), "135792".toCharArray())
+        assertTrue(settings.state.value.biometricEnabled)
+        assertEquals(AutoLockOption.Immediately, settings.state.value.autoLock)
+        assertEquals(listOf("changePin"), manager.calls)
     }
 
     @Test fun autoLockChoiceIsSavedAndReflected() = runBlocking<Unit> {

@@ -2,7 +2,9 @@ package dev.kamidanji.moon.core.security
 
 import dev.kamidanji.moon.core.common.AutoLockOption
 import dev.kamidanji.moon.core.common.BiometricSupport
+import dev.kamidanji.moon.core.common.ChangePinResult
 import dev.kamidanji.moon.core.common.EnableBiometricResult
+import dev.kamidanji.moon.core.common.NewPinProblem
 import dev.kamidanji.moon.core.common.SecuritySettings
 import dev.kamidanji.moon.core.common.SecuritySettingsState
 import java.io.IOException
@@ -19,7 +21,8 @@ import kotlinx.coroutines.withContext
 /**
  * [SecuritySettings] on top of the [DatabaseKeyManager] and the stored auto-lock preference.
  *
- * It exposes no PIN operation at all, so Settings cannot weaken or bypass the PIN.
+ * Its only PIN operation is [changePin], which the key manager allows only for an unlocked app and a correct current
+ * PIN. It cannot lock, unlock, erase or reset, so Settings cannot weaken or bypass the PIN.
  *
  * @param authorizer supplies a prompt bound to the current screen, or null if there is none (then enabling
  *   biometrics fails without touching anything).
@@ -47,6 +50,19 @@ class KeyManagerSecuritySettings(
     override suspend fun disableBiometric() = mutex.withLock {
         manager.disableBiometric() // removes only the biometric key and its wrapped copy; the PIN path is untouched
         refreshLocked()
+    }
+
+    override suspend fun changePin(currentPin: CharArray, newPin: CharArray): ChangePinResult = mutex.withLock {
+        // Comparing the two things the user just typed reveals nothing and does not count as a guess.
+        if (PinRules.validate(newPin) == null && currentPin.contentEquals(newPin)) return@withLock ChangePinResult.SameAsCurrent
+        when (val r = manager.changePin(currentPin, newPin)) {
+            PinChangeResult.Success -> ChangePinResult.Success
+            is PinChangeResult.InvalidNewPin -> ChangePinResult.InvalidNewPin(r.problem.toCommon())
+            is PinChangeResult.CurrentPinIncorrect -> ChangePinResult.WrongCurrentPin(r.attemptsBeforeLockout)
+            is PinChangeResult.LockedOut -> ChangePinResult.LockedOut(r.retryAfterMillis)
+            is PinChangeResult.RecoveryRequired -> ChangePinResult.RecoveryRequired
+            PinChangeResult.NotUnlocked, PinChangeResult.Error -> ChangePinResult.Failed
+        }
     }
 
     override suspend fun setAutoLock(option: AutoLockOption): Boolean = mutex.withLock {
@@ -117,4 +133,12 @@ private fun AutoLockOption.toTimeout() = when (this) {
 private fun AutoLockTimeout.toOption() = when (this) {
     AutoLockTimeout.Immediately -> AutoLockOption.Immediately
     AutoLockTimeout.OneMinute -> AutoLockOption.OneMinute
+}
+
+private fun PinProblem.toCommon() = when (this) {
+    PinProblem.TooShort -> NewPinProblem.TooShort
+    PinProblem.TooLong -> NewPinProblem.TooLong
+    PinProblem.NonDigit -> NewPinProblem.NonDigit
+    PinProblem.AllIdentical -> NewPinProblem.AllIdentical
+    PinProblem.Sequential -> NewPinProblem.Sequential
 }
