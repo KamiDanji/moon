@@ -1,8 +1,9 @@
 # Moon security
 
 Moon is a private, local-first app. One person records another person's cycle data on one device.
-There is no account, no server of ours, no analytics and no backup (`allowBackup=false`,
-all extraction domains excluded). The app holds the `INTERNET` permission for one purpose only: the opt-in update
+There is no account, no server of ours and no analytics. Android's own backup is off (`allowBackup=false`,
+all extraction domains excluded); the only copy of the data that leaves the app is the encrypted file the user
+chooses to export, described under [Encrypted backup](#encrypted-backup). The app holds the `INTERNET` permission for one purpose only: the opt-in update
 check described under [Updates](#updates), which sends no user data. The security goal is: **if someone gets the phone or a copy of the app's
 files, they cannot read the data without the PIN or an enrolled biometric.**
 
@@ -80,8 +81,51 @@ Settings → Security → Change PIN. Three entries on Moon's own keypad: the cu
   keyboard app from keeping personalised suggestions. The PIN never goes through the keyboard (Moon's own keypad).
 - **Biometric weakness:** anyone who can pass the phone's strong-biometric check (for example by holding the phone to the owner's finger) can unlock Moon and set a new PIN. That is the intended recovery path.
 - **A compromised release-signing key or GitHub account.** Whoever holds the signing key can ship an update the app will accept. The checksum is published next to the APK on the same GitHub release, so it guards against corruption, not against someone who controls the release. Protect the key (see `docs/RELEASING.md`).
-- **A lost release-signing key.** Android refuses an update signed by a different key, and so does Moon. Users would have to uninstall and reinstall, which erases their data (there is no backup by design).
+- **A lost release-signing key.** Android refuses an update signed by a different key, and so does Moon. Users would have to uninstall and reinstall, which erases their data (Android's own backup is off by design; a user who exported an encrypted backup can restore it after reinstalling).
 - **Hardware backing.** Keystore keys use StrongBox when the device has it, otherwise the TEE, otherwise software. Moon reads the level Android reports; it does not assume hardware.
+
+## Encrypted backup
+
+The user can export every logged day to a file and restore it later (Settings → Backup). This is the only way data
+leaves the app, and it happens only when the user does it.
+
+**File.** `MOONBKUP` header (format version, KDF id, iteration count, 16-byte random salt, 12-byte random nonce) followed
+by AES-256-GCM ciphertext and tag. The header is authenticated as GCM associated data. The key is PBKDF2-HMAC-SHA256
+of the Unicode-normalised (NFKC) backup password, 600,000 iterations by default. A fresh salt and nonce are drawn for
+every export. The plaintext is JSON with the logged days only: no PIN, biometric state, auto-lock setting, keys or
+timestamps. The format is frozen by a fixed fixture file that must keep opening and re-encoding byte for byte.
+
+**Password.** A separate backup password, 10 to 128 characters, not a single repeated character, asked twice. It is
+independent of the PIN. The PIN never encrypts a backup and the backup password never unlocks the app.
+
+**Import.** The file is read with a 32 MiB cap. The iteration count must be within 100,000 to 2,000,000 before any key
+stretching, so a hostile header cannot burn the CPU. After authentication the JSON is validated strictly (unknown
+fields, wrong types, bad or duplicate dates, unknown symptom or mood ids, oversize notes and more than 50,000 days are all
+rejected) and the whole backup is refused if anything is wrong. Nothing changes until the user ticks the warning and
+confirms; then everything is replaced in one database transaction (all or nothing, checked by forcing a failure
+mid-transaction). Import replaces, it never merges. PIN and settings are untouched.
+
+**Export safety.** After writing, the file is read back and compared byte for byte; on any mismatch or error it is
+deleted and the user is told nothing was saved.
+
+**Handling of the password.** It is typed into secure text fields, copied once into a `CharArray` that is zeroed when
+the call returns, and wiped when the user cancels, leaves the app, or the app locks. Nothing is logged. An opened
+backup waiting for confirmation is held decrypted in memory only until confirm, back, cancel, leaving the app, or
+locking. Auto-lock normally fires the moment the app is backgrounded, but the system file picker puts Moon in the
+background; while it is open the lock waits at least two minutes, ends as soon as the picker returns, and is void after
+five minutes. It never shortens a longer setting.
+
+**What this does not protect (stated plainly):**
+- **A forgotten backup password cannot be recovered by anyone**, including us. The UI says so before and after export.
+- **The file is only as strong as the password.** Anyone who gets the file can guess offline; 600,000 PBKDF2 rounds slow
+  that but do not stop a weak password. The file is still sensitive: keep it somewhere you trust.
+- **The backup password goes through the system keyboard**, so a keyboard app could keep it. Moon turns autocorrect off
+  and uses secure fields, but cannot control the keyboard.
+- **Copies in memory that cannot be wiped:** the normalised password String made for key derivation, and anything the
+  JVM or the keyboard copied. A memory dump while the flow is open could reveal them.
+- **Where the file goes is the user's choice.** Moon asks Android's file picker; what a cloud or USB provider does with
+  the file afterwards is outside Moon.
+- **A backup is a snapshot.** Restoring an old backup replaces newer entries, after a clear warning.
 
 ## Updates
 
@@ -132,6 +176,13 @@ evidence of hardware-backed protection.
 - Biometrics: scripted-authorizer tests for every failure path, plus real BiometricPrompt runs with an emulated fingerprint (right finger, wrong finger and Back, and invalidation after enrolling another fingerprint) driven by `scripts/biometric-emulator-test.sh`. Those host-driven tests are reported as *skipped* in a plain `connectedAndroidTest` run.
 - `FLAG_SECURE`: `WindowSecurityTest`.
 - Change PIN: key-manager tests for every result; settings-layer and ViewModel tests with deliberate-breakage checks (including that the arrays are zeroed after every kind of outcome and not touched while the call runs); `ChangePinUiTest` drives the real screen over a real encrypted database on the emulator: the old PIN stops working, the new one unlocks, data survives, wrong/weak/same/mismatched entries, a real lockout that disables the keypad, and backgrounding or switching tabs wiping the entry.
+- Encrypted backup: format, KDF/cipher, tamper, truncation, hostile headers, strict validation and a locked v1 fixture
+  by JVM tests (46 in `:core:backup`) with deliberate-breakage checks; the same file format opens on the emulator and
+  reproduces byte for byte. `BackupManager` (export read-back, two-step import, pending-backup lifecycle, error mapping)
+  and the repository `replaceAll` (including a forced mid-transaction failure that rolls back the delete) are covered by
+  unit and emulator tests with deliberate-breakage checks. `BackupUiTest` drives the real Settings screens over a real
+  encrypted database; the system file picker is replaced by a fake registry because it is another app. **Not verified:**
+  a real picker with Drive or USB providers, TalkBack, key-stretching time on a physical phone.
 - Updater: release parsing, version rules, checksum parsing, package verification, the HTTP client (host allow-list, redirects, size caps, cancellation) and the download/verify manager are covered by JVM tests with scripted connections (no sockets) and deliberate-breakage checks. `UpdateAndroidTest` reads versions and signing certificates from a real APK on the emulator and drives a real `PackageInstaller` session up to the system confirmation (then cancels). `verifyNetworkConfinement` was checked by injecting violations. The client was also run against live GitHub for the release API, a redirected asset download and a refused wrong size.
 
 **Not verified:** a real update installed end to end from a signed GitHub release (needs a published, signed release); behaviour on any physical device (hardware-backed or StrongBox keys, real fingerprint/face hardware, real PBKDF2 timing and its calibration scale-up); the process-lifecycle observer driving auto-lock end to end (needs UI); a real process kill (simulated with a second container over the same files).

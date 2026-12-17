@@ -93,6 +93,11 @@ do not know about each other: the database only sees the `DatabaseKeyProvider` i
 ## Backup and network
 
 - `allowBackup=false`, plus `data_extraction_rules.xml` and `backup_rules.xml` excluding every domain.
+- Export/import is separate from Android backup: Settings talks to the `DataBackup` interface in `:core:common`
+  (never to files or crypto); `:app`'s `BackupManager` uses the repository's `allDays()` and atomic `replaceAll()`,
+  `:core:backup` for the format, and `ContentResolver` for the file the user picked with the system picker. Import is two
+  steps (`readBackup` keeps the decrypted days in memory, `applyBackup` replaces) so the UI can show a preview first.
+  See `docs/SECURITY.md`.
 - The app declares `INTERNET` and `REQUEST_INSTALL_PACKAGES` solely for the opt-in updater. Nothing else may touch
   the network (enforced by `verifyNetworkConfinement`). `network_security_config.xml` forbids cleartext traffic and
   trusts only the system CAs.
