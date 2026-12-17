@@ -121,7 +121,11 @@ class AppContainer(
     val cycleUseCases: CycleUseCases by lazy { CycleUseCases(cycleRepository) }
 
     /** Encrypted export and import for Settings. Works only while unlocked. Tests may supply their own. */
-    val dataBackup: DataBackup by lazy { dataBackupOverride ?: BackupManager(cycleRepository, ContentResolverBackupFiles(context)) }
+    val dataBackup: DataBackup by lazy { dataBackupOverride ?: BackupManager(
+            cycleRepository, ContentResolverBackupFiles(context),
+            pickerOpened = { autoLock?.systemPickerOpened() }, pickerClosed = { autoLock?.systemPickerClosed() },
+        )
+    }
 
     val keyManager: DatabaseKeyManager get() = checkNotNull(manager) { "AppContainer.initialize() has not completed" }
 

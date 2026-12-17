@@ -96,4 +96,81 @@ class AutoLockControllerTest {
         controller.onForegrounded()
         assertEquals(1, manager.locks)
     }
+    // ---------------------------------------------------------------- system file picker allowance
+
+    @Test fun whileThePickerIsOpenImmediateAutoLockWaitsTwoMinutes() {
+        timeout = AutoLockTimeout.Immediately
+        controller.systemPickerOpened()
+        controller.onBackgrounded()
+        assertEquals("must not lock at once", 0, manager.locks)
+        scope.advanceTimeBy(119_999); scope.runCurrent()
+        assertEquals(0, manager.locks)
+        scope.advanceTimeBy(1); scope.runCurrent()
+        assertEquals("must lock when the allowance ends", 1, manager.locks)
+    }
+
+    @Test fun returningFromThePickerWithinTheAllowanceKeepsTheAppUnlocked() {
+        timeout = AutoLockTimeout.Immediately
+        controller.systemPickerOpened()
+        controller.onBackgrounded()
+        now += 100_000
+        scope.advanceTimeBy(100_000); scope.runCurrent()
+        controller.onForegrounded()
+        controller.systemPickerClosed()
+        assertEquals(0, manager.locks)
+        scope.advanceTimeBy(300_000); scope.runCurrent()
+        assertEquals("the cancelled timer must not fire later", 0, manager.locks)
+    }
+
+    @Test fun returningFromThePickerAfterTheAllowanceLocksEvenIfTheTimerNeverRan() {
+        timeout = AutoLockTimeout.Immediately
+        controller.systemPickerOpened()
+        controller.onBackgrounded()
+        now += 120_000
+        controller.onForegrounded()
+        assertEquals(1, manager.locks)
+    }
+
+    @Test fun theAllowanceNeverShortensALongerConfiguredTimeout() {
+        timeout = AutoLockTimeout.OneMinute
+        controller.systemPickerOpened()
+        controller.onBackgrounded()
+        now += 90_000
+        controller.onForegrounded()
+        assertEquals("a minute-long setting still gets the two-minute allowance, not less", 0, manager.locks)
+    }
+
+    @Test fun onceThePickerIsClosedTheNormalRuleAppliesAgain() {
+        timeout = AutoLockTimeout.Immediately
+        controller.systemPickerOpened()
+        controller.systemPickerClosed()
+        controller.onBackgrounded()
+        assertEquals(1, manager.locks)
+    }
+
+    @Test fun theAllowanceExpiresOnItsOwnIfThePickerNeverReports() {
+        timeout = AutoLockTimeout.Immediately
+        controller.systemPickerOpened()
+        now += AutoLockController.PICKER_GRACE_EXPIRY_MS
+        controller.onBackgrounded()
+        assertEquals("an old allowance must not apply", 1, manager.locks)
+    }
+
+    @Test fun anAllowanceJustBeforeExpiryStillApplies() {
+        timeout = AutoLockTimeout.Immediately
+        controller.systemPickerOpened()
+        now += AutoLockController.PICKER_GRACE_EXPIRY_MS - 1
+        controller.onBackgrounded()
+        assertEquals(0, manager.locks)
+    }
+
+    @Test fun theAllowanceEndsWithTheFirstReturnSoLaterBackgroundingIsNormal() {
+        timeout = AutoLockTimeout.Immediately
+        controller.systemPickerOpened()
+        controller.onBackgrounded()
+        controller.onForegrounded()
+        controller.systemPickerClosed()
+        controller.onBackgrounded()
+        assertEquals(1, manager.locks)
+    }
 }

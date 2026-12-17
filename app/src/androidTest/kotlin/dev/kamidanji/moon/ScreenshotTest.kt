@@ -1,6 +1,14 @@
 package dev.kamidanji.moon
 
 import android.graphics.Bitmap
+import android.net.Uri
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.performTextClearance
+import dev.kamidanji.moon.core.common.BackupLocation
+import kotlinx.coroutines.runBlocking
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
@@ -33,6 +41,7 @@ class ScreenshotTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val fakeUpdates = FakeAppUpdates()
     private val env = TestContainer(fakeUpdates)
+    private val picker = FakeFilePicker()
     private val out = File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null), "screenshots")
 
     @After fun cleanUp() = env.cleanUp()
@@ -74,7 +83,11 @@ class ScreenshotTest {
     private fun capture(dark: Boolean, mode: String) {
         assumeTrue(InstrumentationRegistry.getArguments().getString("screenshots") == "true")
         val tag = InstrumentationRegistry.getArguments().getString("tag") ?: "phone"
-        compose.setContent { MoonApp(env.container, darkTheme = dark) }
+        compose.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides object : ActivityResultRegistryOwner {
+                override val activityResultRegistry: ActivityResultRegistry = picker
+            }) { MoonApp(env.container, darkTheme = dark) }
+        }
 
         compose.waitForText("Create a PIN")
         compose.enterPin("4815")
@@ -148,6 +161,44 @@ class ScreenshotTest {
         updatesShot("settings-updates-downloading", dev.kamidanji.moon.core.common.UpdateState.Downloading(fakeUpdates.update, 7_150_000))
         updatesShot("settings-updates-ready", dev.kamidanji.moon.core.common.UpdateState.Ready(fakeUpdates.update))
         updatesShot("settings-updates-failed", dev.kamidanji.moon.core.common.UpdateState.Failed(dev.kamidanji.moon.core.common.UpdateError.Network))
+
+        // Backup pages (the system picker is replaced by a fake that answers with a file in the cache folder).
+        val backupFile = File(env.context.cacheDir, "screenshot.moonbackup").also { it.delete() }
+        runBlocking { env.container.dataBackup.export(BackupLocation(Uri.fromFile(backupFile).toString()), "correct horse battery".toCharArray()) }
+        compose.onNodeWithTag("settings_backup_export").performScrollTo()
+        next("settings-backup")
+        compose.onNodeWithTag("settings_backup_export").performClick()
+        compose.waitForTag("backup_password")
+        compose.onNodeWithTag("backup_password").performTextInput("correct horse battery")
+        compose.onNodeWithTag("backup_confirm").performTextInput("correct horse batter")
+        hideKeyboard()
+        next("backup-export-mismatch")
+        compose.onNodeWithTag("backup_confirm").performTextInput("y")
+        hideKeyboard()
+        next("backup-export-ready")
+        compose.onNodeWithTag("backup_choose_location").performScrollTo()
+        next("backup-export-ready-bottom")
+        compose.onNodeWithTag("backup_cancel").performScrollTo().performClick()
+        compose.waitForTag("settings_backup_import")
+        picker.answer = Uri.fromFile(backupFile)
+        compose.onNodeWithTag("settings_backup_import").performScrollTo().performClick()
+        compose.waitForTag("backup_open")
+        compose.onNodeWithTag("backup_password").performTextInput("wrong password!")
+        compose.onNodeWithTag("backup_open").performClick()
+        compose.waitForTag("backup_message")
+        hideKeyboard()
+        next("backup-import-wrong-password")
+        compose.onNodeWithTag("backup_password").performTextClearance()
+        compose.onNodeWithTag("backup_password").performTextInput("correct horse battery")
+        compose.onNodeWithTag("backup_open").performClick()
+        compose.waitForTag("backup_replace")
+        hideKeyboard()
+        next("backup-import-confirm")
+        compose.onNodeWithTag("backup_confirm_checkbox").performScrollTo().performClick()
+        next("backup-import-confirm-checked")
+        compose.onNodeWithTag("backup_cancel").performScrollTo().performClick()
+        compose.waitForTag("settings_backup_import")
+        backupFile.delete()
 
         env.container.keyManager.lock()
         compose.waitForText("Moon is locked")

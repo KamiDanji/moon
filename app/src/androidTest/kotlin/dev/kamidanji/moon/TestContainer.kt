@@ -1,6 +1,10 @@
 package dev.kamidanji.moon
 
 import android.content.Context
+import android.net.Uri
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -67,3 +71,17 @@ fun ComposeTestRule.waitForTag(tag: String, timeoutMillis: Long = 20_000) =
     waitUntil(timeoutMillis) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
 
 fun ComposeTestRule.enterPin(pin: String) = pin.forEach { onNodeWithContentDescription("Digit $it").performClick() }
+
+    /** Answers every picker request with [answer] and remembers what was asked. */
+    class FakeFilePicker : ActivityResultRegistry() {
+        var answer: Uri? = null
+        val requests = mutableListOf<Any?>()
+
+        /** Runs on the main thread at the moment the picker would appear. */
+        var whilePickerIsOnTop: () -> Unit = {}
+        override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
+            requests += input
+            whilePickerIsOnTop()
+            dispatchResult(requestCode, answer)
+        }
+    }

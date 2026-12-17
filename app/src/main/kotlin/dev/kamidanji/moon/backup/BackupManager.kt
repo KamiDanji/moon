@@ -35,6 +35,8 @@ class BackupManager(
     private val codec: BackupCodec = BackupCodec(),
     private val clock: Clock = Clock.systemDefaultZone(),
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val pickerOpened: () -> Unit = {},
+    private val pickerClosed: () -> Unit = {},
 ) : DataBackup {
     private val mutex = Mutex()
 
@@ -129,4 +131,8 @@ class BackupManager(
     override fun discardBackup() {
         pending = null
     }
+
+    override fun onSystemPickerOpened() = pickerOpened()
+
+    override fun onSystemPickerClosed() = pickerClosed()
 }

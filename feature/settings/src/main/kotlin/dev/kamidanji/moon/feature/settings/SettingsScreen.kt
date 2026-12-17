@@ -9,6 +9,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -32,7 +34,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.kamidanji.moon.core.common.AppUpdates
 import dev.kamidanji.moon.core.common.AutoLockOption
+import dev.kamidanji.moon.core.common.BackupLocation
 import dev.kamidanji.moon.core.common.BiometricSupport
+import dev.kamidanji.moon.core.common.DataBackup
 import dev.kamidanji.moon.core.common.SecuritySettings
 import dev.kamidanji.moon.core.designsystem.MoonCard
 import dev.kamidanji.moon.core.designsystem.MoonScreen
@@ -41,7 +45,7 @@ import dev.kamidanji.moon.core.designsystem.MoonSpacing
 
 /** Entry point used by the app's navigation: connects the screen to its ViewModel. */
 @Composable
-fun SettingsRoute(settings: SecuritySettings, updates: AppUpdates) {
+fun SettingsRoute(settings: SecuritySettings, updates: AppUpdates, backup: DataBackup) {
     val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(settings))
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { settingsViewModel.refresh() }
     val state by settingsViewModel.uiState.collectAsStateWithLifecycle()
@@ -50,6 +54,39 @@ fun SettingsRoute(settings: SecuritySettings, updates: AppUpdates) {
     // Anything typed is wiped when the app goes to the background or this screen is left.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { changePinViewModel.cancel() }
     DisposableEffect(changePinViewModel) { onDispose { changePinViewModel.cancel() } }
+    val backupViewModel: BackupViewModel = viewModel(factory = BackupViewModel.factory(backup))
+    val backupState by backupViewModel.uiState.collectAsStateWithLifecycle()
+    // The system file picker puts this app in the background; the view model knows to keep the export password then.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { backupViewModel.onStopped() }
+    DisposableEffect(backupViewModel) { onDispose { backupViewModel.cancel() } }
+    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        backupViewModel.pickerClosed()
+        if (uri != null) backupViewModel.export(BackupLocation(uri.toString()), backupViewModel.fields.password.toChars())
+    }
+    val openLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        backupViewModel.pickerClosed()
+        if (uri != null) backupViewModel.openImport(BackupLocation(uri.toString()))
+    }
+    if (backupState.stage != BackupStage.Closed) {
+        BackHandler(onBack = backupViewModel::onBack)
+        BackupScreen(
+            state = backupState,
+            fields = backupViewModel.fields,
+            actions = BackupActions(
+                onChooseSaveLocation = {
+                    backupViewModel.pickerOpened()
+                    saveLauncher.launch(backupViewModel.suggestedFileName())
+                },
+                onReadBackup = { backupViewModel.readBackup(backupViewModel.fields.password.toChars()) },
+                onConfirmReplace = backupViewModel::confirmReplace,
+                onBack = backupViewModel::onBack,
+                onCancel = backupViewModel::cancel,
+                onFinish = backupViewModel::finish,
+            ),
+            passwordProblem = backupViewModel::passwordProblem,
+        )
+        return
+    }
     if (changePin.active) {
         BackHandler(onBack = changePinViewModel::onBack)
         ChangePinScreen(
@@ -82,6 +119,11 @@ fun SettingsRoute(settings: SecuritySettings, updates: AppUpdates) {
             onCancel = updatesViewModel::cancel,
             onPermissionPromptShown = updatesViewModel::permissionPromptShown,
         ),
+        onExportBackup = backupViewModel::openExport,
+        onImportBackup = {
+            backupViewModel.pickerOpened()
+            openLauncher.launch(arrayOf("*/*"))
+        },
     )
 }
 
@@ -96,6 +138,9 @@ fun SettingsScreen(
     onDismissPinChanged: () -> Unit,
     updates: UpdatesUiState,
     updateActions: UpdateActions,
+    onExportBackup: () -> Unit,
+    onImportBackup: () -> Unit,
+    backupBusy: Boolean = false,
 ) {
     MoonScreen(title = stringResource(R.string.settings_title)) {
         if (!state.loaded) {
@@ -118,11 +163,26 @@ fun SettingsScreen(
                     }
                 }
             }
+            BackupCard(onExportBackup, onImportBackup, enabled = !state.busy && !backupBusy)
             UpdatesCard(updates, updateActions)
             MoonCard {
                 MoonSectionHeader(stringResource(R.string.settings_privacy_heading))
                 Text(stringResource(R.string.settings_privacy_message), style = MaterialTheme.typography.bodyLarge)
             }
+        }
+    }
+}
+
+@Composable
+private fun BackupCard(onExport: () -> Unit, onImport: () -> Unit, enabled: Boolean) {
+    MoonCard {
+        MoonSectionHeader(stringResource(R.string.settings_backup_heading))
+        Text(stringResource(R.string.settings_backup_description), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton(onClick = onExport, enabled = enabled, modifier = Modifier.fillMaxWidth().testTag("settings_backup_export")) {
+            Text(stringResource(R.string.settings_backup_export))
+        }
+        OutlinedButton(onClick = onImport, enabled = enabled, modifier = Modifier.fillMaxWidth().testTag("settings_backup_import")) {
+            Text(stringResource(R.string.settings_backup_import))
         }
     }
 }

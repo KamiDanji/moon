@@ -32,6 +32,15 @@ interface DataBackup {
 
     /** Forgets a backup that [readBackup] kept. Safe to call at any time. */
     fun discardBackup()
+
+    /**
+     * Call just before the system file picker is shown, and [onSystemPickerClosed] when its result arrives (also when
+     * it was cancelled). The picker puts Moon in the background; this stops auto-lock from locking the app out of its
+     * own export/import for a bounded time (two minutes at most, void after five). It never extends anything else.
+     */
+    fun onSystemPickerOpened()
+
+    fun onSystemPickerClosed()
 }
 
 /** An address chosen with the system file picker. Opaque on purpose: only the app module turns it into a stream. */
