@@ -1,0 +1,46 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/**/build/
+
+# Local machine configuration
+local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+*.ipr
+*.iws
+.navigation/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Kotlin
+.kotlin/
+*.class
+
+# Android build outputs
+*.apk
+*.aab
+*.ap_
+*.dex
+bin/
+gen/
+out/
+release/
+
+# Signing material and secrets
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+*.pem
+
+# Logs, profiling, OS files
+*.log
+*.hprof
+.DS_Store
+Thumbs.db
+.claude/settings.local.json

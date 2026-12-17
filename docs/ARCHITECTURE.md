@@ -1,0 +1,70 @@
+# Moon architecture
+
+Moon is a private, local-first Android app. Clean Architecture + MVVM, Kotlin, Jetpack Compose,
+Material 3 Expressive. No network access, no analytics, no cloud.
+
+## Toolchain
+
+Gradle 9.6.0 · AGP 9.3.1 (built-in Kotlin) · Kotlin 2.4.21 · KSP 2.3.16 · Compose BOM 2026.12.00 ·
+Room 2.8.5 · SQLCipher 4.22.0 · JDK 17. compileSdk 37.1, targetSdk 36, minSdk 26.
+Every version lives in `gradle/libs.versions.toml`. Run Gradle on JDK 17 (set `JAVA_HOME`, or the
+Gradle JDK in Android Studio). No machine-specific paths are committed.
+
+## Modules
+
+| Module | Kind | Responsibility |
+|---|---|---|
+| `:app` | Android app | Composition root. `MoonApplication`, `MainActivity`, `AppContainer`, top-level navigation, manifest and backup rules. The only module that sees every other module. |
+| `:core:common` | Kotlin/JVM | Tiny shared contracts (for example `DatabaseKeyProvider`). No Android. |
+| `:core:designsystem` | Android + Compose | Moon visual identity: palette, theme, typography, shapes, motion, reusable components. |
+| `:core:database` | Android + Room/KSP | `MoonDatabase`, entities, DAOs, migrations, `MoonDatabaseFactory` (the only place a database is created, always through SQLCipher). |
+| `:core:security` | Android | PIN, biometric (BiometricPrompt), Keystore-backed key management, app lock state. Interfaces today. |
+| `:core:notifications` | Android | Notification channels and (later) reminder scheduling. |
+| `:domain` | Kotlin/JVM | Business models, repository interfaces, prediction interfaces. No Android, no Room. |
+| `:data` | Android | Implements domain repositories on top of `:core:database`. |
+| `:feature:home`, `calendar`, `logging`, `insights`, `settings` | Android + Compose | One screen and ViewModel each. Depend only on `:domain`, `:core:common` and `:core:designsystem`. |
+
+## Allowed dependencies
+
+```
+app ──► every module
+feature:* ──► domain, core:common, core:designsystem
+data ──► domain, core:common, core:database
+domain ──► core:common
+core:database ──► core:common
+core:security ──► core:common
+core:notifications ──► core:common
+core:designsystem, core:common ──► (nothing internal)
+```
+
+Features never see the database or security implementation. `:core:database` and `:core:security`
+do not know about each other: the database only sees the `DatabaseKeyProvider` interface from
+`:core:common`, and `:app` wires a security implementation into it.
+
+## Guard rails (run by `./gradlew check`)
+
+- `verifyModuleBoundaries`: rejects any `project(...)` dependency not in the table above, any
+  dependency cycle, Android plugins or imports in pure Kotlin/JVM modules, and feature code
+  referencing database or security packages.
+- `verifyNoPlaintextDatabase`: rejects any production code that builds a Room database outside
+  `MoonDatabaseFactory`, a factory without SQLCipher, or direct platform SQLite usage.
+
+## Database test scaffolding
+
+`DevProbeEntity` and `DevProbeDao` in `:core:database` exist only because Room needs at least one
+entity and the encryption tests need something to write. They are not product tables. Remove them,
+and the tests that use them, when real entities arrive in Sprint 2.
+
+## Database and key design
+
+- Room schemas are exported to `core/database/schemas/` and are version controlled.
+- Destructive migration is never enabled. Each schema bump needs an explicit `Migration`.
+- The database key is a random 256-bit value, never derived from a PIN. Key protection, unlock paths,
+  throttling and the threat model are in [SECURITY.md](SECURITY.md).
+- Encryption is considered **unverified** until the instrumented test
+  `EncryptedDatabaseTest` has run on a device or emulator and passed.
+
+## Backup and network
+
+- No `INTERNET` permission. `allowBackup=false`, plus `data_extraction_rules.xml` and
+  `backup_rules.xml` excluding every domain.
