@@ -173,3 +173,69 @@ internal object AutoLockCodec {
             ?: throw BlobFormatException("unknown timeout")
     }
 }
+
+/**
+ * Reminder settings plus the little state an alarm needs while Moon is locked (see `ReminderState`).
+ * This is the plaintext; it is only ever stored encrypted (see `ReminderStore`).
+ *
+ * Layout (big endian): `'M' 'R' | version u8 | flags u8 | minuteOfDay u16 | leadDays u8 | loggedOn i32 | headsUpAt i64 |
+ * headsUpCycle i32 | headsUpStart i32 | headsUpSentFor i32`. Absent dates are `Int.MIN_VALUE`, an absent time is
+ * `Long.MIN_VALUE`. Flags: bit 0 daily on, bit 1 heads-up on; other bits must be zero.
+ */
+internal object ReminderCodec {
+    private const val VERSION = 1
+    private const val SIZE = 2 + 1 + 1 + 2 + 1 + 4 + 8 + 4 + 4 + 4
+    private const val NONE_DAY = Int.MIN_VALUE
+    private const val NONE_TIME = Long.MIN_VALUE
+    private const val DAILY = 1
+    private const val HEADS_UP = 2
+
+    fun encode(record: dev.kamidanji.moon.core.common.ReminderRecord): ByteArray {
+        val p = record.prefs
+        val s = record.state
+        return ByteBuffer.allocate(SIZE)
+            .put('M'.code.toByte()).put('R'.code.toByte()).put(VERSION.toByte())
+            .put(((if (p.dailyEnabled) DAILY else 0) or (if (p.headsUpEnabled) HEADS_UP else 0)).toByte())
+            .putShort(p.dailyMinuteOfDay.toShort()).put(p.headsUpLeadDays.toByte())
+            .putInt(day(s.loggedOn)).putLong(s.headsUpAt?.epochSecond ?: NONE_TIME)
+            .putInt(day(s.headsUpCycle)).putInt(day(s.headsUpStart)).putInt(day(s.headsUpSentFor))
+            .array()
+    }
+
+    fun decode(bytes: ByteArray): dev.kamidanji.moon.core.common.ReminderRecord = parse("reminder record") {
+        if (bytes.size != SIZE) throw BlobFormatException("bad length")
+        val buf = ByteBuffer.wrap(bytes)
+        expectMagic(buf, 'M', 'R')
+        if ((buf.get().toInt() and 0xFF) != VERSION) throw BlobFormatException("unsupported version")
+        val flags = buf.get().toInt() and 0xFF
+        if (flags and (DAILY or HEADS_UP).inv() != 0) throw BlobFormatException("unknown flags")
+        val minute = buf.short.toInt() and 0xFFFF
+        val lead = buf.get().toInt() and 0xFF
+        if (minute > dev.kamidanji.moon.core.common.ReminderPrefs.MAX_MINUTE_OF_DAY) throw BlobFormatException("bad time")
+        if (lead !in dev.kamidanji.moon.core.common.ReminderPrefs.MIN_LEAD_DAYS..dev.kamidanji.moon.core.common.ReminderPrefs.MAX_LEAD_DAYS) {
+            throw BlobFormatException("bad lead")
+        }
+        val loggedOn = date(buf.int)
+        val at = buf.long.let { if (it == NONE_TIME) null else java.time.Instant.ofEpochSecond(it) }
+        val cycle = date(buf.int)
+        val start = date(buf.int)
+        val sent = date(buf.int)
+        dev.kamidanji.moon.core.common.ReminderRecord(
+            dev.kamidanji.moon.core.common.ReminderPrefs(flags and DAILY != 0, minute, flags and HEADS_UP != 0, lead),
+            dev.kamidanji.moon.core.common.ReminderState(loggedOn, at, cycle, start, sent),
+        )
+    }
+
+    private fun day(d: java.time.LocalDate?): Int = d?.toEpochDay()?.toInt() ?: NONE_DAY
+
+    /** Dates outside 1900-01-01..2200-12-31 cannot be real log or prediction dates, so such a record is damaged. */
+    private fun date(v: Int): java.time.LocalDate? {
+        if (v == NONE_DAY) return null
+        val d = java.time.LocalDate.ofEpochDay(v.toLong().coerceIn(-1_000_000L, 1_000_000L))
+        if (d < MIN_DATE || d > MAX_DATE || v.toLong() != d.toEpochDay()) throw BlobFormatException("bad date")
+        return d
+    }
+
+    private val MIN_DATE = java.time.LocalDate.of(1900, 1, 1)
+    private val MAX_DATE = java.time.LocalDate.of(2200, 12, 31)
+}

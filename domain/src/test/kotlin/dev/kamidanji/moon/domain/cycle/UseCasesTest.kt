@@ -135,4 +135,14 @@ class UseCasesTest {
         val repo = InMemoryCycleRepository(flowDays("2026-03-01", "2026-03-02") + CycleDay(d("2026-03-03"), FlowIntensity.NONE))
         assertEquals(Period(d("2026-03-01"), d("2026-03-02")), ObserveHomeSummary(repo)(d("2026-03-15")).first().mostRecentPeriod)
     }
+
+    @Test fun theHomeSummaryCarriesAnEstimateOnlyWithEnoughCycles() = runBlocking {
+        fun day(s: String) = CycleDay(d(s), FlowIntensity.MEDIUM)
+        val two = InMemoryCycleRepository(listOf(day("2026-01-01"), day("2026-01-29")))
+        assertNull(ObserveHomeSummary(two)(d("2026-03-15")).first().estimate)
+        val three = InMemoryCycleRepository(listOf(day("2026-01-01"), day("2026-01-29"), day("2026-02-26")))
+        val estimate = ObserveHomeSummary(three)(d("2026-03-15")).first().estimate
+        assertEquals(d("2026-03-26"), estimate?.nextStart)
+        assertEquals(2, estimate?.basedOnCycles)
+    }
 }

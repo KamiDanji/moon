@@ -112,4 +112,14 @@ class HomeViewModelTest {
         assertEquals(d("2026-03-16"), s.today)
         assertNull("the new day starts unlogged", s.todayLog)
     }
+
+    @Test fun anEstimateAppearsOnlyAfterTwoCompleteCycles() = runTest(dispatcher) {
+        val few = setup(flow("2026-01-01"), flow("2026-01-29")); collect(few.vm); advanceUntilIdle()
+        assertNull(few.ready().estimate)
+        val enough = setup(flow("2026-01-01"), flow("2026-01-29"), flow("2026-02-26")); collect(enough.vm); advanceUntilIdle()
+        val estimate = enough.ready().estimate
+        assertNotNull(estimate)
+        assertEquals(d("2026-03-26"), estimate!!.nextStart)
+        assertEquals(28, estimate.averageCycleDays)
+    }
 }

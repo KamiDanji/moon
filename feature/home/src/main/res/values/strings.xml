@@ -20,6 +20,13 @@
 
     <string name="home_period_heading">Most recent period</string>
     <string name="home_period_none">No period recorded yet. Log a day with flow and it will show up here.</string>
+    <string name="home_estimate_heading">Next period (estimate)</string>
+    <string name="home_estimate_range">Around %1$s – %2$s</string>
+    <plurals name="home_estimate_basis">
+        <item quantity="one">Based on your last %1$d cycle, about %2$d days long.</item>
+        <item quantity="other">Based on your last %1$d cycles, about %2$d days long on average.</item>
+    </plurals>
+    <string name="home_estimate_disclaimer">This is only an estimate from what you logged. Cycles vary, so it can be off by days.</string>
     <string name="home_period_range">%1$s – %2$s</string>
     <plurals name="home_period_length">
         <item quantity="one">%1$d day</item>

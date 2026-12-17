@@ -159,7 +159,7 @@ tasks.register("verifyNoSensitiveLogging") {
     group = "verification"
     description = "Fails if security/database/updater production code logs or prints anything."
     val sources = fileTree(rootDir) {
-        include("core/security/src/main/**/*.kt", "core/database/src/main/**/*.kt", "core/updater/src/main/**/*.kt", "core/backup/src/main/**/*.kt", "app/src/main/kotlin/**/update/*.kt", "app/src/main/kotlin/**/backup/*.kt")
+        include("core/security/src/main/**/*.kt", "core/database/src/main/**/*.kt", "core/updater/src/main/**/*.kt", "core/backup/src/main/**/*.kt", "app/src/main/kotlin/**/update/*.kt", "app/src/main/kotlin/**/backup/*.kt", "core/notifications/src/main/**/*.kt", "app/src/main/kotlin/**/reminders/*.kt")
     }
     doLast {
         val banned = Regex("""android\.util\.Log|\bLog\.[a-z]+\(|\bprintln\(|\bprint\(|printStackTrace|\bTimber\b|System\.(out|err)""")
@@ -181,6 +181,8 @@ val allowedPermissions = setOf(
     "android.permission.USE_FINGERPRINT",
     "android.permission.INTERNET", // opt-in update check only (core:updater)
     "android.permission.REQUEST_INSTALL_PACKAGES", // hand a verified update to the system installer
+    "android.permission.POST_NOTIFICATIONS", // opt-in reminders only (core:notifications)
+    "android.permission.RECEIVE_BOOT_COMPLETED", // re-arm reminders after a reboot
 )
 
 tasks.register("verifyNetworkConfinement") {
@@ -227,7 +229,33 @@ tasks.register("verifyNetworkConfinement") {
     }
 }
 
+tasks.register("verifyReminderConfinement") {
+    group = "verification"
+    description = "Fails if exact alarms are used, or if alarms are set anywhere other than the reminder alarm class."
+    val sources = fileTree(rootDir) { include("**/src/main/**/*.kt", "**/src/main/**/*.java"); exclude("**/build/**") }
+    val manifests = fileTree(rootDir) { include("**/src/main/AndroidManifest.xml"); exclude("**/build/**") }
+    doLast {
+        val exact = Regex("""\bsetExact\w*\(|\bsetAlarmClock\(|\bsetRepeating\(|\bsetInexactRepeating\(|SCHEDULE_EXACT_ALARM|USE_EXACT_ALARM""")
+        val alarmManager = Regex("""\bAlarmManager\b""")
+        val problems = mutableListOf<String>()
+        sources.forEach { f ->
+            val rel = f.relativeTo(rootDir).invariantSeparatorsPath
+            f.readLines().withIndex().filter { (_, l) -> !l.trimStart().startsWith("//") && !l.trimStart().startsWith("*") }.forEach { (i, l) ->
+                if (exact.containsMatchIn(l)) problems += "$rel:${i + 1} uses an exact or repeating alarm"
+                if (alarmManager.containsMatchIn(l) && !rel.endsWith("core/notifications/src/main/kotlin/dev/kamidanji/moon/core/notifications/ReminderAlarms.kt")) {
+                    problems += "$rel:${i + 1} uses AlarmManager outside ReminderAlarms.kt"
+                }
+            }
+        }
+        manifests.forEach { m ->
+            if (Regex("""EXACT_ALARM""").containsMatchIn(m.readText())) problems += "${m.relativeTo(rootDir)} declares an exact-alarm permission"
+        }
+        if (problems.isNotEmpty()) throw GradleException("Reminder confinement violations:\n" + problems.joinToString("\n") { " - $it" })
+        println("Reminders use inexact alarms only, set in one place.")
+    }
+}
+
 tasks.register("check") {
     group = "verification"
-    dependsOn("verifyModuleBoundaries", "verifyNoPlaintextDatabase", "verifyNoSensitiveLogging", "verifyNetworkConfinement")
+    dependsOn("verifyModuleBoundaries", "verifyNoPlaintextDatabase", "verifyNoSensitiveLogging", "verifyNetworkConfinement", "verifyReminderConfinement")
 }

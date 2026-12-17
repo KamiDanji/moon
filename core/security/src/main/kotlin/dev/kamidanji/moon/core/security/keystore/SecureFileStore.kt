@@ -12,6 +12,7 @@ internal enum class StoreFile(val fileName: String) {
     PinVerifier("pin-verifier.v1"),
     Throttle("throttle.v1"),
     AutoLock("auto-lock.v1"),
+    Reminders("reminders.v1"),
 }
 
 /**

@@ -32,6 +32,14 @@ import java.io.File
 import dev.kamidanji.moon.core.security.elapsedRealtimeMillis
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import dev.kamidanji.moon.core.common.ReminderRecord
+import dev.kamidanji.moon.core.notifications.AndroidReminderAlarms
+import dev.kamidanji.moon.core.notifications.AndroidReminderNotifier
+import dev.kamidanji.moon.core.security.keystore.ReminderStore
+import dev.kamidanji.moon.reminders.ReminderReceiver
+import dev.kamidanji.moon.reminders.ReminderRecordStore
+import dev.kamidanji.moon.reminders.ReminderService
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -65,6 +73,7 @@ class AppContainer(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     private val appUpdatesOverride: AppUpdates? = null,
     private val dataBackupOverride: DataBackup? = null,
+    private val remindersOverride: ReminderService? = null,
 ) {
     val lockState: AppLockState = InMemoryAppLockState()
     val autoLockSettings = AutoLockSettings(context, securityConfig)
@@ -127,6 +136,25 @@ class AppContainer(
         )
     }
 
+    /**
+     * Reminder alarms and notifications. Alarms can fire while the app is locked, so this works from an encrypted
+     * record and never from the database; it only reads the database (through [cycleRepository]) while unlocked.
+     */
+    val reminders: ReminderService by lazy {
+        remindersOverride ?: run {
+            val store = ReminderStore(context, securityConfig)
+            val notifier = AndroidReminderNotifier(context).also { it.ensureChannel() }
+            ReminderService(
+                store = object : ReminderRecordStore {
+                    override fun read() = store.read()
+                    override fun write(record: ReminderRecord) = store.write(record)
+                },
+                alarms = AndroidReminderAlarms(context, ReminderReceiver::class.java),
+                notifier = notifier,
+            )
+        }
+    }
+
     val keyManager: DatabaseKeyManager get() = checkNotNull(manager) { "AppContainer.initialize() has not completed" }
 
     suspend fun initialize() {
@@ -148,6 +176,8 @@ class AppContainer(
         autoLock = AutoLockController(created, autoLockSettings::get, ::elapsedRealtimeMillis, scope)
         manager = created
         scope.launch { created.state.collect { onSecurityState(it) } }
+        // Reminders follow the data while it can be read, and stop when the app locks.
+        scope.launch { database.collectLatest { db -> if (db != null) reminders.watch(cycleRepository) } }
         initialization.complete(Unit)
     }
 

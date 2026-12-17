@@ -89,6 +89,31 @@
     <string name="changepin_msg_failed">The PIN could not be changed. Nothing was changed. Please try again.</string>
 
     <!-- Backup -->
+    <string name="reminders_heading">Reminders</string>
+    <string name="reminders_description">Both are optional and off until you turn them on. The wording is always generic, and nothing shows on the lock screen.</string>
+    <string name="reminders_daily_title">Daily log reminder</string>
+    <string name="reminders_daily_summary">A nudge to log your day, unless you already did.</string>
+    <string name="reminders_time_button">Time: %1$s</string>
+    <string name="reminders_time_dialog_title">Reminder time</string>
+    <string name="reminders_time_confirm">Set time</string>
+    <string name="reminders_headsup_title">"Period may start soon" heads-up</string>
+    <string name="reminders_headsup_summary">One message at 9:00, a few days before the estimated start.</string>
+    <string name="reminders_headsup_needs_cycles">The heads-up needs at least three logged period starts (two complete cycles) to make an estimate. Until then it stays quiet.</string>
+    <string name="reminders_lead_title">Send it</string>
+    <plurals name="reminders_lead_days">
+        <item quantity="one">%1$d day before</item>
+        <item quantity="other">%1$d days before</item>
+    </plurals>
+    <string name="reminders_state_on">On</string>
+    <string name="reminders_state_off">Off</string>
+    <string name="reminders_explain_title">Allow notifications?</string>
+    <string name="reminders_explain_message">Reminders are notifications, so Android needs your permission to show them. They say only "Time to log your day." or "Your period may start soon." and stay hidden on the lock screen. Nothing is sent anywhere.</string>
+    <string name="reminders_explain_continue">Continue</string>
+    <string name="reminders_explain_cancel">Not now</string>
+    <string name="reminders_blocked">Notifications are blocked for Moon, so this reminder is still off. You can allow them in Android\'s notification settings.</string>
+    <string name="reminders_open_settings">Open notification settings</string>
+    <string name="reminders_save_failed">Moon could not save that change. Please try again.</string>
+    <string name="reminders_privacy_note">Reminders are timed by Android and may arrive a few minutes late. Battery saver or aggressive battery limits on some phones can delay or skip them.</string>
     <string name="settings_backup_heading">Backup</string>
     <string name="settings_backup_description">Save an encrypted copy of everything you have logged, or restore one. This is the only way to keep your data if you lose or replace this phone.</string>
     <string name="settings_backup_export">Export backup</string>

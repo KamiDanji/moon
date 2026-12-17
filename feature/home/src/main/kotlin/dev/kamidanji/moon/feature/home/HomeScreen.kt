@@ -27,6 +27,7 @@ import dev.kamidanji.moon.core.designsystem.MoonScreen
 import dev.kamidanji.moon.core.designsystem.MoonSectionHeader
 import dev.kamidanji.moon.core.designsystem.MoonSpacing
 import dev.kamidanji.moon.domain.cycle.CycleUseCases
+import dev.kamidanji.moon.domain.cycle.CyclePrediction
 import dev.kamidanji.moon.domain.cycle.FlowIntensity
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -50,6 +51,7 @@ fun HomeScreen(state: HomeUiState, onLogToday: () -> Unit) {
             is HomeUiState.Ready -> Column(verticalArrangement = Arrangement.spacedBy(MoonSpacing.Medium)) {
                 TodayCard(state, onLogToday)
                 PeriodCard(state)
+                state.estimate?.let { EstimateCard(it) }
             }
         }
     }
@@ -72,6 +74,28 @@ private fun TodayCard(state: HomeUiState.Ready, onLogToday: () -> Unit) {
                 Text(stringResource(R.string.home_today_action_edit))
             }
         }
+    }
+}
+
+@Composable
+private fun EstimateCard(estimate: CyclePrediction) {
+    MoonCard(Modifier.testTag("home_estimate_card")) {
+        MoonSectionHeader(stringResource(R.string.home_estimate_heading))
+        Text(
+            stringResource(R.string.home_estimate_range, formatDate(estimate.earliest), formatDate(estimate.latest)),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.testTag("home_estimate_range"),
+        )
+        Text(
+            pluralStringResource(R.plurals.home_estimate_basis, estimate.basedOnCycles, estimate.basedOnCycles, estimate.averageCycleDays),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            stringResource(R.string.home_estimate_disclaimer),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

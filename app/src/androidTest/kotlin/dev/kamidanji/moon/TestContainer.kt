@@ -28,7 +28,7 @@ class TestContainer(private val appUpdates: dev.kamidanji.moon.core.common.AppUp
     val id = "uitest.${System.nanoTime()}"
     private val storeDir = File(context.noBackupFilesDir, "moon-security-$id")
     private val dbName = "moon-$id.db"
-    private val config = SecurityConfig(keyPrefix = id, storeDirectory = storeDir)
+    val config = SecurityConfig(keyPrefix = id, storeDirectory = storeDir)
     private val scopes = mutableListOf<CoroutineScope>()
 
     var container: AppContainer = start()

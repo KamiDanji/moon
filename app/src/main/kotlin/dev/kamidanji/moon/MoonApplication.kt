@@ -15,6 +15,12 @@ class MoonApplication : Application() {
     lateinit var container: AppContainer
         private set
 
+    /**
+     * For instrumented tests only: lets a test put its own container behind the manifest-declared receiver, so a real
+     * alarm or broadcast reaches test objects instead of Moon's real keys and files. Returns the one it replaced.
+     */
+    fun replaceContainerForTest(replacement: AppContainer): AppContainer = container.also { container = replacement }
+
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this, scope = applicationScope)

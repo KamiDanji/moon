@@ -8,6 +8,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Lets the user hand a verified update to the system installer; the user must still confirm each install. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Lets the user's own opt-in reminders show a notification (Android 13+ asks at the moment a reminder is turned on). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Lets reminders be armed again after a reboot. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".MoonApplication"
@@ -29,6 +33,21 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+            Reminder alarms, and the system broadcasts after which they are armed again. Not exported: the alarms come
+            from our own PendingIntents. Inexact alarms only, so no exact-alarm permission is declared.
+        -->
+        <receiver
+            android:name=".reminders.ReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
 
         <!-- Receives the system installer's status. Not exported: only our own PendingIntent can reach it. -->
         <receiver

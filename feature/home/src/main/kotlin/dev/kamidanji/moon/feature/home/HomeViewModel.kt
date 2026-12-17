@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import dev.kamidanji.moon.domain.cycle.CycleDay
+import dev.kamidanji.moon.domain.cycle.CyclePrediction
 import dev.kamidanji.moon.domain.cycle.CycleUseCases
 import dev.kamidanji.moon.domain.cycle.Period
 import java.time.LocalDate
@@ -30,6 +31,8 @@ sealed interface HomeUiState {
         val todayLog: CycleDay?,
         /** The most recent period in the whole history, or null if there never was one. */
         val lastPeriod: Period?,
+        /** An estimate of the next period, or null when there are fewer than two complete cycles. */
+        val estimate: CyclePrediction? = null,
     ) : HomeUiState {
         /** 1-based day of the period if today is inside the most recent one. */
         val periodDayToday: Int? get() = lastPeriod?.takeIf { today in it }?.let { (ChronoUnit.DAYS.between(it.start, today) + 1).toInt() }
@@ -45,7 +48,7 @@ class HomeViewModel(private val useCases: CycleUseCases) : ViewModel() {
 
     val uiState: StateFlow<HomeUiState> = today
         .flatMapLatest { day ->
-            useCases.observeHomeSummary(day).map<_, HomeUiState> { HomeUiState.Ready(it.today, it.todayLog, it.mostRecentPeriod) }
+            useCases.observeHomeSummary(day).map<_, HomeUiState> { HomeUiState.Ready(it.today, it.todayLog, it.mostRecentPeriod, it.estimate) }
         }
         .catch { emit(HomeUiState.Failed) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)

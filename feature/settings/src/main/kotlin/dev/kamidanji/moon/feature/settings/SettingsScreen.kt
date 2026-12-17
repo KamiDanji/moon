@@ -37,6 +37,7 @@ import dev.kamidanji.moon.core.common.AutoLockOption
 import dev.kamidanji.moon.core.common.BackupLocation
 import dev.kamidanji.moon.core.common.BiometricSupport
 import dev.kamidanji.moon.core.common.DataBackup
+import dev.kamidanji.moon.core.common.ReminderSettings
 import dev.kamidanji.moon.core.common.SecuritySettings
 import dev.kamidanji.moon.core.designsystem.MoonCard
 import dev.kamidanji.moon.core.designsystem.MoonScreen
@@ -45,7 +46,7 @@ import dev.kamidanji.moon.core.designsystem.MoonSpacing
 
 /** Entry point used by the app's navigation: connects the screen to its ViewModel. */
 @Composable
-fun SettingsRoute(settings: SecuritySettings, updates: AppUpdates, backup: DataBackup) {
+fun SettingsRoute(settings: SecuritySettings, updates: AppUpdates, backup: DataBackup, reminders: ReminderSettings) {
     val settingsViewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(settings))
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { settingsViewModel.refresh() }
     val state by settingsViewModel.uiState.collectAsStateWithLifecycle()
@@ -101,6 +102,7 @@ fun SettingsRoute(settings: SecuritySettings, updates: AppUpdates, backup: DataB
         )
         return
     }
+    val remindersViewModel: RemindersViewModel = viewModel(factory = RemindersViewModel.factory(reminders))
     val updatesViewModel: UpdatesViewModel = viewModel(factory = UpdatesViewModel.factory(updates))
     val updatesState by updatesViewModel.uiState.collectAsStateWithLifecycle()
     SettingsScreen(
@@ -119,6 +121,7 @@ fun SettingsRoute(settings: SecuritySettings, updates: AppUpdates, backup: DataB
             onCancel = updatesViewModel::cancel,
             onPermissionPromptShown = updatesViewModel::permissionPromptShown,
         ),
+        remindersCard = { RemindersCard(remindersViewModel) },
         onExportBackup = backupViewModel::openExport,
         onImportBackup = {
             backupViewModel.pickerOpened()
@@ -141,6 +144,7 @@ fun SettingsScreen(
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     backupBusy: Boolean = false,
+    remindersCard: @Composable () -> Unit = {},
 ) {
     MoonScreen(title = stringResource(R.string.settings_title)) {
         if (!state.loaded) {
@@ -163,6 +167,7 @@ fun SettingsScreen(
                     }
                 }
             }
+            remindersCard()
             BackupCard(onExportBackup, onImportBackup, enabled = !state.busy && !backupBusy)
             UpdatesCard(updates, updateActions)
             MoonCard {

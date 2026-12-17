@@ -54,11 +54,17 @@ data class HomeSummary(
     val todayLog: CycleDay?,
     /** The most recent period in the whole history, even if it was months ago. */
     val mostRecentPeriod: Period?,
+    /** An estimate of the next period from the logged history, or null when there is not enough to estimate. */
+    val estimate: CyclePrediction? = null,
 )
 
 class ObserveHomeSummary(private val repository: CycleRepository) {
     operator fun invoke(today: LocalDate): Flow<HomeSummary> =
-        combine(repository.observeDay(today), repository.observeMostRecentPeriod()) { day, period ->
-            HomeSummary(today, day, period)
+        combine(
+            repository.observeDay(today),
+            repository.observeMostRecentPeriod(),
+            repository.observePeriods(LocalDate.of(1900, 1, 1)..LocalDate.of(2200, 12, 31)),
+        ) { day, period, periods ->
+            HomeSummary(today, day, period, CyclePredictor.predict(periods))
         }
 }
